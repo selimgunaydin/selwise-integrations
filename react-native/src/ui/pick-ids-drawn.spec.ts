@@ -19,6 +19,15 @@ import './test/react-native.mock.js';
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
+// Every tree this file draws is taken down after its test: a count-up or a countdown keeps an interval
+// that would tick after the file is done, and jest answers a log from there with a failed run.
+const drawn: Array<ReturnType<typeof create>> = [];
+afterEach(() => {
+  act(() => {
+    for (const renderer of drawn.splice(0)) renderer.unmount();
+  });
+});
+
 function draw(type: string, content: Record<string, unknown>, Component: unknown): ReactTestInstance {
   const surface = normalizeSurface({ id: type, type, contentJson: content, stylesJson: {}, placementConfigJson: {} }, 'campaign')!;
   let renderer!: ReturnType<typeof create>;
@@ -31,6 +40,7 @@ function draw(type: string, content: Record<string, unknown>, Component: unknown
       ),
     );
   });
+  drawn.push(renderer);
   return renderer.root;
 }
 
@@ -39,6 +49,7 @@ function drawElement(element: ReturnType<typeof h>): ReactTestInstance {
   act(() => {
     renderer = create(h(SelwiseProvider, { client: new Selwise() }, element));
   });
+  drawn.push(renderer);
   return renderer.root;
 }
 

@@ -31,12 +31,22 @@ function nested(root: ReactTestInstance): number {
     .filter((outer) => outer.findAllByType(el('Pressable')).some((inner) => inner !== outer)).length;
 }
 
+// A tree is taken down after its test: a count-up keeps an interval that would tick after the file is done,
+// and jest answers a log from there with a failed run.
+const drawn: Array<ReturnType<typeof create>> = [];
+afterEach(() => {
+  act(() => {
+    for (const renderer of drawn.splice(0)) renderer.unmount();
+  });
+});
+
 function draw(element: ReactElement): ReactTestInstance {
   let renderer!: ReturnType<typeof create>;
   act(() => {
     // The components read the brand theme from a client; an uninitialised one has none, which is all a shape test needs.
     renderer = create(h(SelwiseProvider, { client: new Selwise() }, element));
   });
+  drawn.push(renderer);
   return renderer.root;
 }
 
