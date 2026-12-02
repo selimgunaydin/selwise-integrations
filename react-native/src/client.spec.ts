@@ -1207,7 +1207,7 @@ describe('the dashboard settings the app used to ignore', () => {
     const logs: unknown[] = [];
     jest.spyOn(console, 'log').mockImplementation((...args) => logs.push(args));
 
-    const selwise = await init({ debug: true });
+    const selwise = await init({ debug: true, reportIntegration: false });
     await selwise.getSurfaces('app://home');
     selwise.track('a');
 
@@ -1261,7 +1261,7 @@ describe('the dashboard settings the app used to ignore', () => {
     const logs: string[] = [];
     jest.spyOn(console, 'log').mockImplementation((...args) => logs.push(args.join(' ')));
 
-    const selwise = await init({ debug: true });
+    const selwise = await init({ debug: true, reportIntegration: false });
     await selwise.getSurfaces('app://home');
 
     expect(logs.join('\n')).toMatch(/WEB channel key/);
