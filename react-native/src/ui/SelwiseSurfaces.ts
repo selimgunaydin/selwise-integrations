@@ -8,7 +8,7 @@ import {
   type ComponentType,
   type ReactElement,
 } from 'react';
-import { AppState, DeviceEventEmitter, StyleSheet, View } from 'react-native';
+import { AppState, DeviceEventEmitter, Linking, Share, StyleSheet, View } from 'react-native';
 import { useSelwise } from '../react/context.js';
 import {
   useCartVersion,
@@ -22,11 +22,19 @@ import {
 import { goalStepsCrossed } from '../core/goal-bar.js';
 import { counterProductCode, productCountQuestion, type ProductCountQuestion } from '../core/product-counts.js';
 import type { Surface } from '../core/surfaces.js';
-import type { GoalBarView } from '../vendor/dynamic-content.js';
+import type { DynamicCoupon, GoalBarView } from '../vendor/dynamic-content.js';
+import { shareCartChannelUrl, shareCartMessage } from '../vendor/share-cart.js';
 import { countdownTarget as contractCountdownTarget } from '../vendor/dynamic-content.js';
 import { countdownUnits, countdownTargetOf } from './countdown.js';
 import { goalBarViews, goalReachedReports } from './goal-bar.js';
 import { useBrandTheme, useNavigate, useSafeAreaInsets } from './host-hooks.js';
+import { useSelwiseHost } from '../react/context.js';
+import {
+  CouponScopeProvider,
+  fillCouponContent,
+  normalizeCouponBox,
+  surfaceSaysCouponStandIn,
+} from './coupon-box.js';
 import { settleScreenInterrupting } from './interrupting.js';
 import { bottomReserve, isModalSurface, layoutOf, slotBelongsToScreen } from './placement.js';
 import { mergeScenarioSurfaces } from './scenario-surfaces.js';
@@ -35,6 +43,7 @@ import { debugBoardOf, type DrawnSurface } from './debug-board.js';
 import { SelwiseDebugOverlay } from './SelwiseDebugOverlay.js';
 import * as renderers from './surfaces/index.js';
 import type { SurfaceRendererProps } from './surfaces/index.js';
+import type { GamePlaySignup } from './surfaces/games.js';
 import { leavesApp, resolveTrigger, SIGNAL } from './triggers.js';
 import { keepShownSurfaces, renderVerdict } from './visibility.js';
 import type { NotShownInput } from '../core/not-shown.js';
@@ -74,6 +83,21 @@ export interface SelwiseSurfacesProps {
    * already reported.
    */
   onNavigate?: (url: string, surface: Surface) => void;
+  /**
+   * What a `share_cart` button needs from the app: the basket's lines, and the address a recipient
+   * should open (the app's universal link). Without it the button is not drawn
+   * (`Selwise.explain()` says `platform`). The SDK makes the link (`Selwise.shareCart`, lines only —
+   * nothing about the shopper) and hands it to `share`, by default the system share sheet.
+   */
+  shareCart?: {
+    baseUrl: string;
+    getLines(): ReadonlyArray<{ code: string; quantity: number }> | Promise<ReadonlyArray<{ code: string; quantity: number }>>;
+    /**
+     * Hands the link over, instead of the system share sheet. Resolve `false` when the shopper dismissed it:
+     * the share (`cart_shared`) is recorded only for a link that was really handed over.
+     */
+    share?(url: string, message?: { text: string; title: string }): boolean | void | Promise<boolean | void>;
+  };
 }
 
 /**
@@ -198,6 +222,26 @@ function useScenarioSurfaces(
   return claims;
 }
 
+/**
+ * A half-minute clock, running only while some surface of the channel says the
+ * delivery promise (`{delivery.*}`): those words move with the time of day, and
+ * nothing else announces it. The version it returns is a dependency of the
+ * screen's load, which re-reads them (a modal already in front keeps the words
+ * it was shown with, as on the web).
+ */
+function useDeliveryVersion(client: ReturnType<typeof useSelwise>): number {
+  const [version, setVersion] = useState(0);
+  const says = client.sayingDelivery();
+
+  useEffect(() => {
+    if (!says) return undefined;
+    const timer = setInterval(() => setVersion((value) => value + 1), 30000);
+    return () => clearInterval(timer);
+  }, [says]);
+
+  return version;
+}
+
 /** A second-resolution clock, running only while a countdown is on screen. */
 function useTicker(active: boolean): void {
   const [, setTick] = useState(0);
@@ -293,9 +337,17 @@ export function SelwiseSurfaces(props: SelwiseSurfacesProps): ReactElement | nul
   const experimentsVersion = useExperimentsVersion();
   // A campaign published while the app is open (`on('config')`).
   const configVersion = useConfigVersion();
+  const deliveryVersion = useDeliveryVersion(client);
+  // A `channel_calendar` countdown counts to the channel's own calendar, so the contract's
+  // resolver is handed it; the other modes ignore it.
+  const resolveCountdown = (content: Record<string, unknown>, at: number): number | null =>
+    contractCountdownTarget(content, at, client.deliveryCalendar());
 
   const [ownSurfaces, setSurfaces] = useState<Surface[]>([]);
   const seen = useRef(new Set<string>());
+  /** The code each shown surface that says one was handed (`client.claimSurfaceCoupon`): claimed when SHOWN. */
+  const [couponAnswers, setCouponAnswers] = useState<Record<string, DynamicCoupon>>({});
+  const hostHooks = useSelwiseHost();
   const goalViewsSeen = useRef<Record<string, GoalBarView>>({});
   const loadedScreen = useRef<string | null>(null);
   /** Popups the visitor left through their button or picture, on the screen they are on. */
@@ -347,7 +399,7 @@ export function SelwiseSurfaces(props: SelwiseSurfacesProps): ReactElement | nul
     return () => {
       cancelled = true;
     };
-  }, [client, ready, screen.pageUrl, screen.screenName, screen.pageType, product, cartVersion, locale, experimentsVersion, configVersion]);
+  }, [client, ready, screen.pageUrl, screen.screenName, screen.pageType, product, cartVersion, locale, experimentsVersion, configVersion, deliveryVersion]);
 
   // The screen's own surfaces with a scenario's laid over them (`scenario-surfaces.ts`).
   const scenarioClaims = useScenarioSurfaces(screen.pageUrl, screen.pageType, product, cartVersion, ready);
@@ -392,13 +444,15 @@ export function SelwiseSurfaces(props: SelwiseSurfacesProps): ReactElement | nul
     if (isModalSurface(surface) && !triggered[surface.id]) {
       return { reason: 'trigger_armed', detail: { trigger: surface.placement.triggerStrategy } };
     }
+    // A share-basket button without the app's basket to read has nothing to share: not drawn, and says why.
+    if (surface.type === 'share_cart' && !props.shareCart) return { reason: 'platform', detail: { cause: 'no_cart_source' } };
     if (!slotMounted(surface)) return { reason: 'campaignSlot', detail: { slot: layoutOf(surface).slot } };
     const verdict = renderVerdict(
       surface,
       { count: countOf(surface), productKnown: counterProductCode(surface.content, product) !== null },
       {
         goalBarView: goalViews[surface.id],
-        countdownTarget: contractCountdownTarget,
+        countdownTarget: resolveCountdown,
         now: now,
         canDraw: (type) => Boolean(extraRenderers[type]),
       }
@@ -468,9 +522,8 @@ export function SelwiseSurfaces(props: SelwiseSurfacesProps): ReactElement | nul
   // and neither has a count badge below the merchant's threshold — which is
   // what `shouldRender` above keeps out of this list.
   useEffect(() => {
-    for (const surface of seenNow) {
-      if (seen.current.has(surface.id)) continue;
-      seen.current.add(surface.id);
+    /** The moment a surface counts as shown: its impression, its scenario answer and its frequency-cap allowance. */
+    const count = (surface: Surface) => {
       // `visible`: counted when seen, not when fetched — the basis the strips use.
       client.trackSurfaceView(surface, { basis: 'visible' });
       // A scenario claim is answered the moment it is on screen: "shown" closes it
@@ -485,6 +538,35 @@ export function SelwiseSurfaces(props: SelwiseSurfacesProps): ReactElement | nul
       // trigger — or one `shouldRender` held back — keeps its allowance for the
       // screen where it actually appears.
       Promise.resolve(client.recordSurfaceShown(surface)).catch(() => undefined);
+    };
+    for (const surface of seenNow) {
+      if (seen.current.has(surface.id)) continue;
+      seen.current.add(surface.id);
+      if (!surfaceSaysCouponStandIn(surface.content)) {
+        count(surface);
+        continue;
+      }
+      // A surface that says a code asks for it NOW — the moment it is shown, not when the list was built —
+      // and counts only if the answer lets it say its words. One that cannot (an empty pool with nothing
+      // written for it, an unavailable one, a failed request) is taken off the screen and costs nothing.
+      client
+        .claimSurfaceCoupon(surface)
+        .then((coupon) => {
+          const says = (coupon.known && Boolean(coupon.code)) || (coupon.exhausted === true && Boolean(coupon.exhaustedText));
+          if (says && fillCouponContent(surface.content, coupon.known ? { code: coupon.code ?? null, expiresAt: coupon.expiresAt, remaining: coupon.remaining } : null, locale).ok) {
+            setCouponAnswers((previous) => ({ ...previous, [surface.id]: coupon }));
+            count(surface);
+            return;
+          }
+          // A request that failed is asked again the next time the surface is seen.
+          if (!coupon.known && !coupon.exhausted) {
+            const answered = client.couponAnswered(surface.id);
+            if (!answered) seen.current.delete(surface.id);
+          }
+          leftScreen.current.add(surface.id);
+          setSurfaces((previous) => previous.filter((entry) => entry.id !== surface.id));
+        })
+        .catch(() => undefined);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [client, seenNow.map((surface) => surface.id).join(',')]);
@@ -504,7 +586,14 @@ export function SelwiseSurfaces(props: SelwiseSurfacesProps): ReactElement | nul
    * being remembered as closed — a tap is not a dismissal, and the cap decides
    * whether it comes back. The slide-in and the newsletter stay (the web's do).
    */
-  const leaves = (surface: Surface): boolean => surface.type === 'exit_intent_popup' || surface.type === 'popup' || surface.type === 'modal';
+  const leaves = (surface: Surface): boolean =>
+    surface.type === 'exit_intent_popup' ||
+    surface.type === 'popup' ||
+    surface.type === 'modal' ||
+    // A game's result button takes the visitor away and the game goes with them.
+    surface.type === 'spin_wheel' ||
+    surface.type === 'scratch_card' ||
+    surface.type === 'gift_box';
 
   /**
    * `url` overrides the content's link — a goal bar's button changes with its
@@ -529,7 +618,31 @@ export function SelwiseSurfaces(props: SelwiseSurfacesProps): ReactElement | nul
     setSurfaces((prev) => prev.filter((entry) => entry.id !== surface.id));
   };
 
+  /**
+   * A surface that says a code is drawn with the code in its words — dots until the claim lands, the
+   * code after — inside the scope that draws it as the merchant's box (`coupon-box.ts`).
+   */
   function renderSurface(surface: Surface, extra?: { insets?: { top: number; bottom: number } }): ReactElement | null {
+    if (!surfaceSaysCouponStandIn(surface.content)) return renderSurfaceBody(surface, extra);
+    const answer = couponAnswers[surface.id];
+    const text = answer && !answer.known && answer.exhausted ? answer.exhaustedText ?? '' : null;
+    const filled = fillCouponContent(
+      surface.content,
+      answer && answer.known ? { code: answer.code ?? null, expiresAt: answer.expiresAt, remaining: answer.remaining } : text !== null ? { code: text, expiresAt: null } : null,
+      locale
+    );
+    const body = renderSurfaceBody({ ...surface, content: filled.content }, extra);
+    if (!body) return null;
+    const box = normalizeCouponBox(surface.content);
+    return h(
+      CouponScopeProvider,
+      // An empty pool's own words are text, not a code: no box.
+      { key: surface.id, value: text !== null ? null : { code: filled.code, box, locale, copy: hostHooks.copyText } },
+      body
+    );
+  }
+
+  function renderSurfaceBody(surface: Surface, extra?: { insets?: { top: number; bottom: number } }): ReactElement | null {
     const custom = extraRenderers[surface.type];
     if (custom) {
       // A goal bar's own renderer gets the resolved view too: drawing it from
@@ -565,7 +678,7 @@ export function SelwiseSurfaces(props: SelwiseSurfacesProps): ReactElement | nul
         return h(renderers.CountdownTimer, {
           ...shared,
           locale,
-          units: countdownUnits(countdownTargetOf(surface.content, now, contractCountdownTarget), now),
+          units: countdownUnits(countdownTargetOf(surface.content, now, resolveCountdown), now),
         });
       case 'goal_bar': {
         const view = goalViews[surface.id];
@@ -588,14 +701,20 @@ export function SelwiseSurfaces(props: SelwiseSurfacesProps): ReactElement | nul
           onDismiss: () => dismiss(surface),
           onSubmit: (
             email: string,
-            sms?: { phone: string; smsConsent: true },
+            phone?: { phone: string; smsConsent?: true; whatsappConsent?: true },
             consent?: { text: string; version: string }
           ) =>
             client
               .subscribeNewsletter(email, {
                 surfaceId: surface.id,
-                // The SMS opt-in the shopper ticked on the form: a number and their consent.
-                ...(sms && sms.smsConsent && sms.phone ? { phone: sms.phone, smsConsent: true } : {}),
+                // The opt-ins the shopper ticked on the form: a number and, per channel, their consent.
+                ...(phone && phone.phone
+                  ? {
+                      phone: phone.phone,
+                      ...(phone.smsConsent ? { smsConsent: true } : {}),
+                      ...(phone.whatsappConsent ? { whatsappConsent: true } : {}),
+                    }
+                  : {}),
                 // The wording the form showed, and its version: the opt-in's evidence.
                 ...(consent ? { consentText: consent.text, consentTextVersion: consent.version } : {}),
                 // The screen the form was on.
@@ -604,6 +723,71 @@ export function SelwiseSurfaces(props: SelwiseSurfacesProps): ReactElement | nul
               .catch(() => ({ success: false })),
           onOpenLink: (url: string) => navigateTo({ url, source: 'newsletter', entityId: surface.id }),
         });
+      case 'spin_wheel':
+      case 'scratch_card':
+      case 'gift_box':
+        // The SERVER picks the prize (`client.playGame`); the component only animates it. A play
+        // is not a click: only the result's own button is reported (`navigate`).
+        return h(renderers.Game, {
+          key: surface.id,
+          surface: surface,
+          kind: surface.type,
+          locale,
+          onDismiss: () => dismiss(surface),
+          onPlay: (signup?: GamePlaySignup) =>
+            client.playGame(surface.id, signup ? { ...signup, ...(screen.pageUrl ? { sourcePath: screen.pageUrl } : {}) } : undefined),
+          onPlayed: (sliceId: string) =>
+            client.track('game_played', { entityType: 'campaign', entityId: surface.id, metadata: { sliceId } }),
+          onResultPress: () => navigate(surface),
+          onOpenLink: (url: string) => navigateTo({ url, source: 'campaign', entityId: surface.id }),
+        });
+      case 'share_cart': {
+        const source = props.shareCart;
+        if (!source) return null;
+        return h(renderers.ShareCart, {
+          key: surface.id,
+          surface: surface,
+          locale,
+          onDismiss: () => dismiss(surface),
+          // A share is not a click: only the link is made, under THIS campaign's id, and `cart_shared` is
+          // written when it was handed over — a dismissed sheet is not a share.
+          onShare: async (via: 'auto' | 'whatsapp' | 'email' | 'sms' | 'telegram') => {
+            try {
+              const content = surface.content ?? {};
+              const message = typeof content['shareText'] === 'string' ? content['shareText'].trim() : '';
+              const title = typeof content['shareTitle'] === 'string' ? content['shareTitle'].trim() : '';
+              const made = await client.shareCart(await source.getLines(), {
+                baseUrl: source.baseUrl,
+                campaignId: surface.id,
+                handOver: async (url) => {
+                  // The web's rule (`shareCartMessage`): the link on its own line or at {link}, never appended with a space.
+                  const body = shareCartMessage(message, url);
+                  // The host's own share gets the link AND the merchant's words (text carries the link; title is the campaign's).
+                  if (via === 'auto' && source.share) return source.share(url, { text: body, title });
+                  if (via === 'whatsapp') {
+                    await Linking.openURL(`https://wa.me/?text=${encodeURIComponent(body)}`);
+                    return true;
+                  }
+                  if (via === 'sms' || via === 'telegram') {
+                    await Linking.openURL(shareCartChannelUrl(via, message, url, title));
+                    return true;
+                  }
+                  if (via === 'email') {
+                    await Linking.openURL(`mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`);
+                    return true;
+                  }
+                  const result = await Share.share({ message: body, ...(title ? { title } : {}) });
+                  return result.action !== Share.dismissedAction;
+                },
+              });
+              if (made.status !== 'created') return made.status;
+              return made.shared === false ? 'cancelled' : 'shared';
+            } catch {
+              return 'failed';
+            }
+          },
+        });
+      }
       case 'custom':
         // The merchant's own HTML/CSS/JS, in a WebView. It needs the client
         // (tracking) and a url handler, not the shared press/dismiss pair the

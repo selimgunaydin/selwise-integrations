@@ -1,6 +1,6 @@
 'use strict';
 
-const { basketCart, cartKey } = require('./cart.js');
+const { basketCart, cartKey, basketLines } = require('./cart.js');
 
 /**
  * App Maker's basket after `FETCH_BASKET_FULFILLED`: the `Basket` model built
@@ -188,5 +188,29 @@ describe('plugin.startCartFeed', () => {
     plugin.stopCartFeed = null;
     plugin.startCartFeed();
     expect(mockStore.listeners).toHaveLength(0);
+  });
+});
+
+describe('basketLines (sharing the basket)', () => {
+  const state = (products) => ({ basket: { basket: { products } } });
+
+  it('is each line\'s pk and whole quantity, the same pk merged', () => {
+    expect(basketLines(state([{ pk: 4055, quantity: 2 }, { pk: '4056', quantity: 1 }, { pk: 4055, quantity: 1 }]))).toEqual([
+      { code: '4055', quantity: 3 },
+      { code: '4056', quantity: 1 },
+    ]);
+  });
+
+  it('is ALL the lines or none: a line with no pk or no quantity makes the basket unshareable, never a partial list', () => {
+    expect(basketLines(state([{ pk: 1, quantity: 1 }, { sku: 'x', quantity: 1 }]))).toBeNull();
+    expect(basketLines(state([{ pk: 1, quantity: 1 }, { pk: 2 }]))).toBeNull();
+    expect(basketLines(state([{ pk: 1, quantity: 0 }]))).toBeNull();
+    expect(basketLines(state([null]))).toBeNull();
+  });
+
+  it('is null for an empty or unreadable basket', () => {
+    expect(basketLines(state([]))).toBeNull();
+    expect(basketLines({})).toBeNull();
+    expect(basketLines(null)).toBeNull();
   });
 });

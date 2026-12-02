@@ -50,7 +50,16 @@
  * chunk.
  */
 
+import { ownValue } from './own-value.js';
 import { CAMPAIGN_SCHEDULE_TIMEZONE, wallClockToInstant } from './campaign-schedule.js';
+import {
+  CUTOFF_TIME_ZONES,
+  deliveryPlaceholderValues,
+  deliveryPromise,
+  nextDailyCutoff,
+  parseDailyCutoff,
+  type DeliveryCalendar,
+} from './delivery.js';
 import {
   PRODUCT_BEHAVIOR_SIGNALS,
   decideBehaviorTargeting,
@@ -471,6 +480,15 @@ const GOAL_BAR_PLACEHOLDER_NAMES: ReadonlySet<string> = new Set(
  */
 const PLACEHOLDER_PATTERN = /\{([A-Za-z][A-Za-z0-9]*(?:\.[A-Za-z][A-Za-z0-9]*)+)\}/g;
 
+/** Placeholders whose value is a lower-case word meant for the middle of a sentence. */
+const SENTENCE_WORD_NAMES: ReadonlySet<string> = new Set(['delivery.shipDay']);
+
+/** Is the character at `offset` the first of the text, or of a sentence or a line? Tags and spaces before it do not count. */
+function startsSentence(template: string, offset: number): boolean {
+  const before = template.slice(0, offset).replace(/<[^>]*>|\s+/g, ' ').trim();
+  return before === '' || /[.!?]$/.test(before);
+}
+
 /** The placeholder names a template uses, in order of first appearance. */
 export function placeholdersIn(template: string): string[] {
   const seen: string[] = [];
@@ -496,14 +514,16 @@ export function fillPlaceholders(
   known: ReadonlySet<string>,
 ): string | null {
   let missing = false;
-  const filled = template.replace(PLACEHOLDER_PATTERN, (whole, name: string) => {
+  const filled = template.replace(PLACEHOLDER_PATTERN, (whole, name: string, offset: number) => {
     if (!known.has(name)) return whole;
     const value = values[name];
     if (value === null || value === undefined || value === '') {
       missing = true;
       return whole;
     }
-    return value;
+    // A word the platform writes for the middle of a sentence ("yarın", "pazartesi") opens a sentence with a capital: a merchant
+    // who types "{delivery.shipDay} kargoda" must not have to know the value is lower case (Miele demo, 2026-12-02: "yarın kargoda").
+    return SENTENCE_WORD_NAMES.has(name) && startsSentence(template, offset) ? value.charAt(0).toLocaleUpperCase() + value.slice(1) : value;
   });
   return missing ? null : filled;
 }
@@ -517,6 +537,12 @@ export interface DynamicFormat {
   locale?: string;
   /** The channel's currency, used when the basket did not carry its own. */
   currency?: string | null;
+  /**
+   * Always print the minor units ("₺2.699,00"), as a product card's price does, instead of
+   * dropping them from a whole amount. The lowest price of the last 30 days is a legal figure
+   * said beside the cards' own prices: the same amount must not read two ways on one page.
+   */
+  alwaysMinorUnits?: boolean;
 }
 
 const CURRENCY_CODE = /^[A-Z]{3}$/;
@@ -555,7 +581,7 @@ export function formatDynamicValue(
       return numberFormat(format.locale, {
         style: 'currency',
         currency,
-        minimumFractionDigits: whole ? 0 : 2,
+        minimumFractionDigits: whole && !format.alwaysMinorUnits ? 0 : 2,
         maximumFractionDigits: 2,
       }).format(number);
     }
@@ -1059,6 +1085,19 @@ export const CAMPAIGN_PLACEHOLDERS = [
   { name: 'product.discountAmount', kind: 'money', source: 'product', protocol: 3 },
   { name: 'product.discountRate', kind: 'percent', source: 'product', protocol: 3 },
   { name: 'product.stock', kind: 'count', source: 'product', protocol: 3 },
+  { name: 'product.lowestPrice30d', kind: 'money', source: 'product', protocol: 6 },
+  // A code claimed for THIS shopper when the campaign is drawn (`coupon` is not
+  // measured, it is issued): `{coupon.code}` and when it stops being valid.
+  // 
+  { name: 'coupon.code', kind: 'text', source: 'coupon', protocol: 6 },
+  { name: 'coupon.expiresAt', kind: 'text', source: 'coupon', protocol: 6 },
+  // How many codes a UNIQUE pool still holds, counted when the code is claimed (a scarcity line: "only {coupon.remaining} left").
+  { name: 'coupon.remaining', kind: 'count', source: 'coupon', protocol: 6 },
+  // The CHANNEL's delivery promise (`@selwise/widget-contract/delivery`): the time left to order for
+  // the next dispatch, the day it leaves and the arrival window. Docs: storefront-surfaces.md -> "Delivery".
+  { name: 'delivery.countdown', kind: 'text', source: 'delivery', protocol: 6 },
+  { name: 'delivery.shipDay', kind: 'text', source: 'delivery', protocol: 6 },
+  { name: 'delivery.estimate', kind: 'text', source: 'delivery', protocol: 6 },
 ] as const;
 
 export type CampaignPlaceholder = (typeof CAMPAIGN_PLACEHOLDERS)[number]['name'];
@@ -1081,6 +1120,18 @@ const PRODUCT_PLACEHOLDER_SET: ReadonlySet<string> = new Set(PRODUCT_PLACEHOLDER
 /** The placeholders that read the shopper's cart (`{cart.total}`, `{cart.itemCount}`). */
 const CART_PLACEHOLDER_SET: ReadonlySet<string> = new Set(
   CAMPAIGN_PLACEHOLDERS.filter((placeholder) => placeholder.source === 'cart').map(
+    (placeholder) => placeholder.name,
+  ),
+);
+/** The placeholders a claimed coupon fills (`{coupon.code}`, `{coupon.expiresAt}`). */
+const COUPON_PLACEHOLDER_SET: ReadonlySet<string> = new Set(
+  CAMPAIGN_PLACEHOLDERS.filter((placeholder) => placeholder.source === 'coupon').map(
+    (placeholder) => placeholder.name,
+  ),
+);
+/** The placeholders the channel's delivery calendar fills (`{delivery.countdown}`, …). */
+const DELIVERY_PLACEHOLDER_SET: ReadonlySet<string> = new Set(
+  CAMPAIGN_PLACEHOLDERS.filter((placeholder) => placeholder.source === 'delivery').map(
     (placeholder) => placeholder.name,
   ),
 );
@@ -1115,8 +1166,17 @@ export const CONFIG_PROTOCOL_PRODUCT_CONDITIONS = 4;
  * visitor, consenting or not — is exactly the outcome the rule forbids.
  */
 export const CONFIG_PROTOCOL_CONSENT_CONDITIONS = 5;
+/**
+ * Version 6 knows the growth placeholders, introduced together so a cached
+ * client crosses ONE boundary: `{product.lowestPrice30d}` (the catalogue's
+ * lowest price in the 30 days before the discount), `{delivery.*}` (the
+ * channel's delivery calendar) and `{coupon.*}` (a code claimed for this
+ * shopper at draw time). Each names a source the client fills itself; an
+ * unfillable one makes its sentence unsayable, as every placeholder does.
+ */
+export const CONFIG_PROTOCOL_GROWTH_PLACEHOLDERS = 6;
 /** What a current client announces: every placeholder and every condition signal. */
-export const CONFIG_PROTOCOL_CURRENT = CONFIG_PROTOCOL_CONSENT_CONDITIONS;
+export const CONFIG_PROTOCOL_CURRENT = CONFIG_PROTOCOL_GROWTH_PLACEHOLDERS;
 
 /** Content keys that are code or markup, never words: placeholders are not filled there. */
 const NOT_WORDS = new Set(['html', 'css', 'javascript', 'customCode', 'states', 'thresholds']);
@@ -1173,6 +1233,56 @@ export function contentUsesProductPlaceholders(content: Record<string, unknown> 
  */
 export function contentUsesCartPlaceholders(content: Record<string, unknown> | null | undefined): boolean {
   return placeholdersSaid(content).some((name) => CART_PLACEHOLDER_SET.has(name));
+}
+
+/**
+ * Does this content — or any of its states — say a COUPON (`{coupon.code}`,
+ * `{coupon.expiresAt}`)? The widget asks it BEFORE it claims one: a campaign
+ * that never says one never takes a code from the pool (performance rule 6, and
+ * the pool's stock is a real thing — a claim for a sentence nobody reads spends it).
+ */
+export function contentUsesCouponPlaceholders(content: Record<string, unknown> | null | undefined): boolean {
+  return placeholdersSaid(content).some((name) => COUPON_PLACEHOLDER_SET.has(name));
+}
+
+/**
+ * Does this content say how many codes a pool has left (`{coupon.remaining}`)? The claim counts the stock
+ * only for such a campaign: a count per claim is a read the others do not need.
+ */
+export function contentSaysCouponRemaining(content: Record<string, unknown> | null | undefined): boolean {
+  return placeholdersSaid(content).includes('coupon.remaining');
+}
+
+/**
+ * Does this content say when the code ends (`{coupon.expiresAt}`)? A surface that says it promises a
+ * date, and a pool with no end date has none to give: the words cannot be said, so the surface would
+ * be hidden AFTER taking a code.
+ */
+export function contentSaysCouponExpiry(content: Record<string, unknown> | null | undefined): boolean {
+  return placeholdersSaid(content).includes('coupon.expiresAt');
+}
+
+/**
+ * The words promise an end date the pool does not have. ONE rule for the three places that ask: the
+ * dashboard refuses to save such a campaign, the API refuses it too (`CAMPAIGN_COUPON_EXPIRY_WITHOUT_END`),
+ * and the claim route never spends a code on it (the pool may lose its end date after the campaign was
+ * saved) — a code taken for a surface that then hides is a code nobody sees.
+ */
+export function couponExpiryPromiseBroken(
+  content: Record<string, unknown> | null | undefined,
+  pool: { validUntil: Date | string | null | undefined },
+): boolean {
+  return contentSaysCouponExpiry(content) && !pool.validUntil;
+}
+
+/**
+ * Does this content — or any of its states — say the channel's DELIVERY promise
+ * (`{delivery.countdown}`, `{delivery.shipDay}`, `{delivery.estimate}`)? Those
+ * words go stale with the clock, so a surface that says one is re-read on a
+ * timer (the widget's content watcher) — and only such a surface pays for it.
+ */
+export function contentUsesDeliveryPlaceholders(content: Record<string, unknown> | null | undefined): boolean {
+  return placeholdersSaid(content).some((name) => DELIVERY_PLACEHOLDER_SET.has(name));
 }
 
 /**
@@ -1269,6 +1379,11 @@ export function conditionsProtocol(behavior: unknown): number {
  */
 export function contentDrawProtocol(content: Record<string, unknown> | null | undefined): number {
   let protocol = contentPlaceholderProtocol(content);
+  // A countdown on the channel's calendar holds no time of its own: a client that does not know
+  // the mode would read no end and draw nothing, so it is not handed the campaign at all.
+  if (content && content.countdownMode === 'channel_calendar') {
+    protocol = Math.max(protocol, CONFIG_PROTOCOL_GROWTH_PLACEHOLDERS);
+  }
   for (const when of stateConditions(content)) protocol = Math.max(protocol, conditionsProtocol(when));
   return protocol;
 }
@@ -1303,6 +1418,12 @@ export interface DynamicProduct {
   price?: number | null;
   /** The list price before a discount. Above `price` only when the product is on sale. */
   originalPrice?: number | null;
+  /**
+   * The lowest price of the 30 days before the discount (`lowest-price-30d`):
+   * the merchant's own figure from the feed, or Selwise's history. Absent when
+   * it is not known; said only while the product is on sale.
+   */
+  lowestPrice30d?: number | null;
   stock?: number | null;
   /** ISO 4217. The channel's currency is the fallback. */
   currency?: string | null;
@@ -1343,6 +1464,7 @@ export function normalizeDynamicProduct(value: unknown): DynamicProduct {
     title: title || null,
     price: asAmount(record.price),
     originalPrice: asAmount(record.originalPrice),
+    lowestPrice30d: asAmount(record.lowestPrice30d),
     stock: stock === null ? null : Math.floor(stock),
     currency: CURRENCY_CODE.test(currency) ? currency : null,
   };
@@ -1358,6 +1480,9 @@ export function normalizeDynamicProduct(value: unknown): DynamicProduct {
  *   ₺100 price would announce a discount that does not exist. The rate is
  *   rounded DOWN: 29.6% is "%29", never an overstated "%30".
  * - `stock` — above zero. An out-of-stock product has nothing left to count.
+ * - `lowestPrice30d` — only while the product is ON SALE and the value is
+ *   above zero: the lowest price of the 30 days before the discount means
+ *   nothing beside a full price, and an unmeasured value is never printed.
  */
 export function productPlaceholderValues(
   product: DynamicProduct | null | undefined,
@@ -1369,7 +1494,7 @@ export function productPlaceholderValues(
   if (!product || !figures) return values;
 
   const money = { ...format, currency: product.currency || format.currency };
-  const { price, original, onSale, discount, rate, stock } = figures;
+  const { price, original, onSale, discount, rate, stock, lowest } = figures;
 
   values['product.title'] = product.title && product.title.trim() ? product.title.trim() : null;
   values['product.price'] = price === null ? null : formatDynamicValue('money', price, money);
@@ -1377,6 +1502,8 @@ export function productPlaceholderValues(
   values['product.discountAmount'] = discount > 0 ? formatDynamicValue('money', discount, money) : null;
   values['product.discountRate'] = rate >= 1 ? formatDynamicValue('percent', rate, money) : null;
   values['product.stock'] = stock !== null && stock > 0 ? formatDynamicValue('count', stock, money) : null;
+  values['product.lowestPrice30d'] =
+    onSale && lowest !== null ? formatDynamicValue('money', lowest, { ...money, alwaysMinorUnits: true }) : null;
   return values;
 }
 
@@ -1398,6 +1525,8 @@ interface ProductFigures {
   rate: number;
   /** Zero is a measurement (sold out); null is "not counted". */
   stock: number | null;
+  /** The lowest price of the 30 days before the discount, above zero, or null. */
+  lowest: number | null;
 }
 
 function productFigures(product: DynamicProduct | null | undefined): ProductFigures | null {
@@ -1412,6 +1541,7 @@ function productFigures(product: DynamicProduct | null | undefined): ProductFigu
     discount: onSale && original !== null && price !== null ? roundMoney(original - price) : 0,
     rate: onSale && original !== null && price !== null ? Math.floor(((original - price) / original) * 100) : 0,
     stock: typeof product.stock === 'number' && product.stock >= 0 ? Math.floor(product.stock) : null,
+    lowest: typeof product.lowestPrice30d === 'number' && product.lowestPrice30d > 0 ? product.lowestPrice30d : null,
   };
 }
 
@@ -1520,6 +1650,110 @@ export function withPagePrice(
   return { ...product, price, originalPrice: original };
 }
 
+/**
+ * The coupon a campaign's words say (`{coupon.code}`, `{coupon.expiresAt}`),
+ * as the widget and the app SDK hold it.
+ *
+ * Unlike the cart and the product, this is not MEASURED, it is ISSUED: the
+ * widget claims a code for this shopper at draw time and only when the content
+ * says one. `pending` is the claim in flight — a sentence that needs the code
+ * WAITS rather than drawing its fallback for the hundred milliseconds the
+ * request takes. `exhausted` is a pool with nothing left: `{coupon.code}` then
+ * says the merchant's own "they are gone" text (`exhaustedText`) when they wrote
+ * one, and is unsayable (so the content yields to its alternative) when not.
+ */
+export interface DynamicCoupon {
+  known: boolean;
+  pending?: boolean;
+  exhausted?: boolean;
+  code?: string | null;
+  /** ISO instant the code stops being valid, or null for no end. */
+  expiresAt?: string | null;
+  /** Codes a unique pool still holds after this claim; null/absent for a pool that has no stock to count. */
+  remaining?: number | null;
+  exhaustedText?: string | null;
+}
+
+export const UNKNOWN_COUPON: DynamicCoupon = Object.freeze({ known: false });
+
+/** While the widget is still claiming the code. */
+export const PENDING_COUPON: DynamicCoupon = Object.freeze({ known: false, pending: true });
+
+/** A claim's answer, or whatever a host hands over, cleaned. Anything unreadable is no coupon. */
+export function normalizeDynamicCoupon(value: unknown): DynamicCoupon {
+  if (!value || typeof value !== 'object') return { known: false };
+  const record = value as Record<string, unknown>;
+  if (record.pending === true) return { known: false, pending: true };
+  const status = record.status;
+  if (status === 'exhausted') {
+    const text = asString(record.exhaustedText).trim().slice(0, 300);
+    return { known: false, exhausted: true, exhaustedText: text || null };
+  }
+  const code = asString(record.code).trim();
+  if (status !== 'claimed' || !code) return { known: false };
+  const expiresAt = asString(record.expiresAt).trim();
+  const remaining =
+    typeof record.remaining === 'number' && Number.isInteger(record.remaining) && record.remaining >= 0 ? record.remaining : null;
+  return {
+    known: true,
+    code,
+    expiresAt: expiresAt && Number.isFinite(Date.parse(expiresAt)) ? expiresAt : null,
+    remaining,
+  };
+}
+
+/**
+ * The `coupon.*` values, each `null` when it cannot be said honestly: no code
+ * (not claimed yet, unavailable) says nothing; `expiresAt` of a code with no end
+ * says nothing either — "valid until " with no date would be worse than silence.
+ * An exhausted pool puts the merchant's own text where the code would be.
+ */
+export function couponPlaceholderValues(
+  coupon: DynamicCoupon | null | undefined,
+  format: DynamicFormat = {},
+): Record<string, string | null> {
+  const values: Record<string, string | null> = { 'coupon.code': null, 'coupon.expiresAt': null, 'coupon.remaining': null };
+  if (!coupon) return values;
+  if (coupon.exhausted) {
+    values['coupon.code'] = coupon.exhaustedText && coupon.exhaustedText.trim() ? coupon.exhaustedText.trim() : null;
+    return values;
+  }
+  if (!coupon.known || !coupon.code) return values;
+  values['coupon.code'] = coupon.code;
+  if (typeof coupon.remaining === 'number') {
+    try {
+      values['coupon.remaining'] = new Intl.NumberFormat(format.locale || undefined).format(coupon.remaining);
+    } catch {
+      values['coupon.remaining'] = String(coupon.remaining);
+    }
+  }
+  if (coupon.expiresAt) {
+    const at = Date.parse(coupon.expiresAt);
+    if (Number.isFinite(at)) {
+      try {
+        values['coupon.expiresAt'] = new Intl.DateTimeFormat(format.locale || undefined, {
+          dateStyle: 'medium',
+        }).format(new Date(at));
+      } catch {
+        values['coupon.expiresAt'] = null;
+      }
+    }
+  }
+  return values;
+}
+
+/**
+ * The channel's delivery promise as a campaign's words read it: the calendar
+ * `/config` carries and the moment to read it at. The calendar is the channel's
+ * (the same for every shopper), so the only thing that moves is `now`; a caller
+ * with no calendar passes none and every `{delivery.*}` is unsayable, as every
+ * unfillable placeholder is.
+ */
+export interface DynamicDelivery {
+  calendar: DeliveryCalendar | null;
+  now: number;
+}
+
 export interface FilledContent {
   content: Record<string, unknown>;
   /** True when a placeholder could not be said: draw nothing for now. */
@@ -1540,6 +1774,8 @@ export function fillContentPlaceholders(
   cart: DynamicCart,
   format: DynamicFormat = {},
   product: DynamicProduct | null = null,
+  coupon: DynamicCoupon | null = null,
+  delivery: DynamicDelivery | null = null,
 ): FilledContent {
   const money = { ...format, currency: cart.currency || format.currency };
   const values: Record<string, string | null> = {
@@ -1550,6 +1786,9 @@ export function fillContentPlaceholders(
         }
       : { 'cart.total': null, 'cart.itemCount': null }),
     ...productPlaceholderValues(product, format),
+    ...couponPlaceholderValues(coupon, format),
+    // No delivery context is no calendar: all three come back null (unsayable).
+    ...deliveryPlaceholderValues(delivery?.now ?? 0, delivery?.calendar ?? null, format.locale),
   };
 
   const out: Record<string, unknown> = { ...content };
@@ -1558,7 +1797,9 @@ export function fillContentPlaceholders(
     if (said.length === 0) continue;
     const filled = fillPlaceholders(text, values, CAMPAIGN_PLACEHOLDER_SET);
     if (filled === null) {
-      const waiting = product?.pending === true && said.some((name) => PRODUCT_PLACEHOLDER_SET.has(name));
+      const waiting =
+        (product?.pending === true && said.some((name) => PRODUCT_PLACEHOLDER_SET.has(name))) ||
+        (coupon?.pending === true && said.some((name) => COUPON_PLACEHOLDER_SET.has(name)));
       return waiting ? { content, unfillable: true, waiting: true } : { content, unfillable: true };
     }
     out[key] = filled;
@@ -1571,6 +1812,10 @@ export interface CampaignContentValues {
   cart: DynamicCart;
   /** The product on screen; absent or unknown anywhere but a product page. */
   product?: DynamicProduct | null;
+  /** The code claimed for this shopper by this campaign; absent when it says none. */
+  coupon?: DynamicCoupon | null;
+  /** The channel's delivery calendar and the moment to read it at; absent when the content says no delivery. */
+  delivery?: DynamicDelivery | null;
 }
 
 export interface ResolvedCampaignContent {
@@ -1622,13 +1867,15 @@ export function resolveCampaignContent(
   const states = normalizeContentStates(base.states, null);
   delete base.states;
   const product = values.product ?? null;
+  const coupon = values.coupon ?? null;
+  const delivery = values.delivery ?? null;
   // The product signals come from the same product the words are filled
   // from, so a state chosen by "on sale" can always say the discount.
   const snapshot = withProductSignals(signals, product);
   const pending = product?.pending === true ? PRODUCT_SIGNAL_SET : null;
 
   const attempt = (stateId: string | null, candidate: Record<string, unknown>): ResolvedCampaignContent => {
-    const filled = fillContentPlaceholders(candidate, values.cart, format, product);
+    const filled = fillContentPlaceholders(candidate, values.cart, format, product, coupon, delivery);
     if (!filled.unfillable) return { stateId, hidden: false, reason: null, content: filled.content };
     return { stateId, hidden: true, reason: filled.waiting ? 'waiting' : 'unfillable', content: candidate };
   };
@@ -1660,83 +1907,34 @@ export function resolveCampaignContent(
  * as one in Istanbul. Nothing fakes urgency here — the time is real and the
  * same for everyone, which is the line this file holds (no per-visitor
  * "this offer expires in 10 minutes" clock that restarts for each shopper).
+ *
+ * `channel_calendar` is the same countdown reading the CHANNEL's delivery
+ * calendar instead of a cutoff the campaign holds (`./delivery`): it counts to
+ * the cutoff of the day the next order leaves, skipping the days the store does
+ * not ship. A campaign in this mode stores no time at all, so the merchant who
+ * changes the cutoff, a holiday or the working days changes it once.
  */
-export const COUNTDOWN_MODES = ['fixed_date', 'daily_cutoff'] as const;
+export const COUNTDOWN_MODES = ['fixed_date', 'daily_cutoff', 'channel_calendar'] as const;
 export type CountdownMode = (typeof COUNTDOWN_MODES)[number];
 export const DEFAULT_COUNTDOWN_MODE: CountdownMode = 'fixed_date';
 
-/** The store time zones the builder offers; the first is the default. */
-export const CUTOFF_TIME_ZONES = [
-  'Europe/Istanbul',
-  'Europe/London',
-  'Europe/Berlin',
-  'Europe/Amsterdam',
-  'Europe/Athens',
-  'Asia/Dubai',
-  'UTC',
-] as const;
-
-const HH_MM = /^([01]?\d|2[0-3]):([0-5]\d)$/;
-
-/** `'14:00'` → minutes after midnight, or null for anything else. */
-export function parseDailyCutoff(value: unknown): number | null {
-  if (typeof value !== 'string') return null;
-  const match = HH_MM.exec(value.trim());
-  if (!match) return null;
-  return Number(match[1]) * 60 + Number(match[2]);
-}
-
-/** Wall-clock parts of `instant` in `timeZone`. */
-function zonedParts(instant: number, timeZone: string): { y: number; mo: number; d: number; h: number; mi: number; s: number } | null {
-  try {
-    const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone,
-      hourCycle: 'h23',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-    }).formatToParts(new Date(instant));
-    const get = (type: string) => Number(parts.find((part) => part.type === type)?.value);
-    const out = { y: get('year'), mo: get('month'), d: get('day'), h: get('hour'), mi: get('minute'), s: get('second') };
-    return Object.values(out).every(Number.isFinite) ? out : null;
-  } catch {
-    return null;
-  }
-}
+// The cutoff primitives — the zones a store may name, the `HH:MM` reader and the
+// next cutoff — live in `./delivery`, the one core the daily cutoff and the
+// channel calendar share; re-exported so every importer keeps its name.
+export { CUTOFF_TIME_ZONES, nextDailyCutoff, parseDailyCutoff };
 
 /**
- * The next instant the store's clock reads `cutoff` — today's if it is still
- * ahead, tomorrow's otherwise. Null for an unreadable cutoff or time zone.
- *
- * Computed from the zone's own wall clock rather than a fixed offset, so a
- * daylight-saving change between now and the cutoff is honoured.
+ * Where a countdown counts to right now: its fixed end date, the next daily
+ * cutoff, or — in `channel_calendar` mode — the next cutoff of the channel's
+ * delivery calendar (`calendar`, from `/config`; none means nothing to count to).
  */
-export function nextDailyCutoff(now: number, cutoff: unknown, timeZone: string): number | null {
-  const minutes = parseDailyCutoff(cutoff);
-  if (minutes === null) return null;
-  const wall = zonedParts(now, timeZone);
-  if (!wall) return null;
-
-  const nowMinutes = wall.h * 60 + wall.mi + wall.s / 60;
-  const dayOffset = nowMinutes < minutes ? 0 : 1;
-  // The cutoff's wall time expressed as if it were UTC, then corrected by the
-  // zone's offset AT that moment (which may differ from now's across DST).
-  const asUtc = Date.UTC(wall.y, wall.mo - 1, wall.d + dayOffset, Math.floor(minutes / 60), minutes % 60, 0);
-  const offsetAt = (instant: number) => {
-    const parts = zonedParts(instant, timeZone);
-    if (!parts) return 0;
-    return Date.UTC(parts.y, parts.mo - 1, parts.d, parts.h, parts.mi, parts.s) - instant;
-  };
-  const guess = asUtc - offsetAt(asUtc);
-  return asUtc - offsetAt(guess);
-}
-
-/** Where a countdown counts to right now: its fixed end date, or the next daily cutoff. */
-export function countdownTarget(content: Record<string, unknown> | null | undefined, now: number): number | null {
+export function countdownTarget(
+  content: Record<string, unknown> | null | undefined,
+  now: number,
+  calendar?: DeliveryCalendar | null,
+): number | null {
   const source = content ?? {};
+  if (source.countdownMode === 'channel_calendar') return deliveryPromise(now, calendar)?.cutoffAt ?? null;
   if (source.countdownMode === 'daily_cutoff') {
     const zone =
       typeof source.cutoffTimeZone === 'string' &&
@@ -1785,7 +1983,30 @@ const COUNTDOWN_UNIT_LABELS: Readonly<Record<string, readonly [string, string, s
   es: ['Días', 'Horas', 'Min', 'Seg'],
   it: ['Giorni', 'Ore', 'Min', 'Sec'],
   nl: ['Dagen', 'Uur', 'Min', 'Sec'],
+  pt: ['Dias', 'Horas', 'Min', 'Seg'],
+  pl: ['Dni', 'Godz.', 'Min', 'Sek'],
+  ro: ['Zile', 'Ore', 'Min', 'Sec'],
+  bg: ['Дни', 'Часа', 'Мин', 'Сек'],
+  el: ['Ημέρες', 'Ώρες', 'Λεπτά', 'Δευτ.'],
+  ru: ['Дней', 'Часов', 'Мин', 'Сек'],
+  uk: ['Днів', 'Годин', 'Хв', 'Сек'],
+  az: ['Gün', 'Saat', 'Dəq', 'San'],
+  ka: ['დღე', 'საათი', 'წთ', 'წმ'],
+  ar: ['يوم', 'ساعة', 'دقيقة', 'ثانية'],
+  fa: ['روز', 'ساعت', 'دقیقه', 'ثانیه'],
 };
+
+/**
+ * Which units a countdown draws for the time left: the days box only while a
+ * whole day or more is left. "00 days" before a daily cutoff (always under 24
+ * hours) was a box that said nothing, and it pushed the digits that matter off
+ * a narrow bar. The web bar and the app's draw the same answer.
+ */
+export function countdownUnitsToDraw(remainingMs: number): Array<'days' | 'hours' | 'minutes' | 'seconds'> {
+  return remainingMs >= 86_400_000
+    ? ['days', 'hours', 'minutes', 'seconds']
+    : ['hours', 'minutes', 'seconds'];
+}
 
 export function countdownUnitLabels(locale: string | null | undefined): {
   days: string;
@@ -1794,6 +2015,6 @@ export function countdownUnitLabels(locale: string | null | undefined): {
   seconds: string;
 } {
   const language = String(locale || '').trim().toLowerCase().split(/[-_]/)[0] ?? '';
-  const labels = COUNTDOWN_UNIT_LABELS[language] ?? COUNTDOWN_UNIT_LABELS.en ?? ['', '', '', ''];
+  const labels = ownValue(COUNTDOWN_UNIT_LABELS, language) ?? COUNTDOWN_UNIT_LABELS.en ?? ['', '', '', ''];
   return { days: labels[0], hours: labels[1], minutes: labels[2], seconds: labels[3] };
 }

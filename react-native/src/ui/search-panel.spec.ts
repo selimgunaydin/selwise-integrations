@@ -218,6 +218,9 @@ async function panel(props: SelwiseSearchPanelProps = {}, host: Recorded = recor
   return { client, renderer, ...host };
 }
 
+/** The style of the box the text field sits in (its fill, outline and corners). */
+const fieldBoxStyle = (renderer: ReactTestRenderer) => renderer.root.findByType(el('TextInput')).parent!.props.style;
+
 describe('SelwiseSearchPanel: the empty box', () => {
   const POPULAR = {
     recentSearches: { enabled: true, maxCount: 6 },
@@ -1185,6 +1188,81 @@ describe('SelwiseSearchPanel: the app’s own box, the other states and the app�
     const box = renderer.root.findByType(el('TextInput')).parent!;
     expect(box.props.style).toMatchObject({ height: 52, borderRadius: 4 });
     expect(renderer.toJSON()).toMatchObject({ props: { style: expect.arrayContaining([expect.objectContaining({ backgroundColor: '#fafafa' })]) } });
+  });
+
+  it('draws the field in the merchant’s own colours, size and focus colour', async () => {
+    configure({
+      appearance: {
+        input: {
+          background: '#101010',
+          text: '#fefefe',
+          placeholder: '#888888',
+          border: '#334455',
+          borderWidth: 2,
+          focus: '#ff8800',
+          fontSize: 18,
+        },
+      },
+    });
+    const { renderer } = await panel();
+
+    const input = renderer.root.findByType(el('TextInput'));
+    const box = input.parent!;
+    expect(box.props.style).toMatchObject({ backgroundColor: '#101010', borderWidth: 2, borderColor: '#334455' });
+    expect(input.props.placeholderTextColor).toBe('#888888');
+    expect(input.props.style).toMatchObject({ fontSize: 18, color: '#fefefe' });
+
+    // The focused field takes the focus colour on its outline and gives it back on blur.
+    await act(async () => input.props.onFocus());
+    expect(fieldBoxStyle(renderer)).toMatchObject({ borderColor: '#ff8800' });
+    await act(async () => renderer.root.findByType(el('TextInput')).props.onBlur());
+    expect(fieldBoxStyle(renderer)).toMatchObject({ borderColor: '#334455' });
+  });
+
+  it('scales every text of the screen from the merchant’s text size', async () => {
+    configure({ appearance: { textSize: 18 }, results: { layout: 'list' } });
+    searchAnswers = { ceket: { hits: [product('A')], total: 1 } };
+    const { renderer } = await panel();
+    await type(renderer, 'ceket');
+
+    // 14 -> 18 for the body (a result's title), 12 -> 15 for the small steps (the footer's count, a category).
+    const sizes = renderer.root.findAllByType(el('Text')).map((node) => (Array.isArray(node.props.style) ? Object.assign({}, ...node.props.style) : node.props.style)?.fontSize);
+    expect(sizes).toContain(18);
+    expect(sizes).not.toContain(14);
+  });
+
+  it('draws an underlined field as one line with no corners and no fill', async () => {
+    configure({ appearance: { input: { variant: 'underlined', radius: 20, borderWidth: 3 } } });
+    const { renderer } = await panel();
+
+    const style = fieldBoxStyle(renderer);
+    expect(style).toMatchObject({ borderRadius: 0, borderBottomWidth: 3, backgroundColor: 'transparent' });
+    expect(style).not.toHaveProperty('borderWidth');
+  });
+
+  it('draws a filled field with no outline until the merchant gives it one', async () => {
+    configure({ appearance: { input: { variant: 'filled' } } });
+    const { renderer } = await panel();
+    expect(fieldBoxStyle(renderer)).toMatchObject({ borderColor: 'transparent' });
+  });
+
+  it('draws the chips, the view-all button, the price and the row image in the merchant’s own look', async () => {
+    searchAnswers = { ceket: { hits: [product('A')], total: 1, categories: [{ name: 'Kadın', count: 1 }] } };
+    configure({
+      appearance: {
+        colors: { price: '#00aa55' },
+        chips: { background: '#fff0f5', text: '#880033', border: '#ff99bb', activeBackground: '#cc0044', activeText: '#ffffff' },
+        viewAll: { background: '#222222', color: '#fafafa' },
+        list: { imageSize: 80 },
+      },
+      results: { layout: 'list', viewAll: { enabled: true } },
+    });
+    const { renderer } = await panel({ onViewAll: () => {} });
+    await type(renderer, 'ceket');
+
+    expect(buttonLabelled(renderer, 'Tümü')!.props.style).toMatchObject({ backgroundColor: '#cc0044', borderColor: '#cc0044' });
+    expect(buttonLabelled(renderer, 'Kadın')!.props.style).toMatchObject({ backgroundColor: '#fff0f5', borderColor: '#ff99bb' });
+    expect(buttonLabelled(renderer, 'Tümünü gör')!.props.style).toMatchObject({ backgroundColor: '#222222' });
   });
 
   it('follows the brand where the merchant chose no colour', async () => {

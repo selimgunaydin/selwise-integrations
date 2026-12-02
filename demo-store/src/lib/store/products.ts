@@ -44,6 +44,9 @@ export function applyOverride(p: Product): Product {
     listPrice: Math.max(listPrice, price),
     discountRate: listPrice > price ? Math.round(((listPrice - price) / listPrice) * 100) : 0,
     sizes,
+    // The catalogue's own figure belongs to the catalogue's own discount: once a tester moves
+    // the price, the store no longer states it and Selwise's price history answers instead.
+    lowestPrice30d: o.price !== null || o.list_price !== null ? undefined : p.lowestPrice30d,
   };
 }
 

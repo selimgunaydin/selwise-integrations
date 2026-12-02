@@ -307,7 +307,12 @@ The plugin follows `state.productDetail` and, on the ProductDetail screen only,
 tells the SDK client the product it shows (`client.setProduct`), which the
 overlay passes to `getSurfaces(url, { product })` — `name`,
 `price`, `retailPrice` as the original price, the selected variant's `stock`
-and `currency` (`integration/product.js`). The same product answers product
+and `currency` (`integration/product.js`). The lowest price of the last 30 days
+(`{product.lowestPrice30d}`) goes over only when your `integrationMaps/productDetail.json`
+maps a field onto the model as `lowestPrice30d` (or `lowest_price_30d`): Akinon's own
+product has none, and a value the app does not have is left out, never sent as zero. The
+product cards and strips the SDK draws from Selwise's API carry that value, and the
+`fastDelivery` badge, already — nothing to map for them. The same product answers product
 CONDITIONS — a content state or a targeting rule on `productStock`,
 `productOnSale`, `productDiscountRate` or `productPrice` — in the SDK. While
 the next product is loading the reducer still holds the previous one, so a
@@ -349,6 +354,27 @@ for a step the basket passed while the bar was on screen (once per session per
 step). A custom `renderers={{ goal_bar: MyBar }}` on `<SelwiseSurfaces />` receives the resolved `view`
 too; draw from it, never from `surface.content`, which still holds the
 `{goal.remaining}` template.
+
+### Sharing the basket
+
+Two halves, both wired by the plugin; neither needs code in the app.
+
+- **The button.** A `share_cart` campaign (dashboard: New campaign, Cart) is drawn at the point you
+  placed it (`basket-under-items` on the Basket screen) when `<SelwiseSurfaces />` is imported from
+  `.plugins/selwise-akinon-appmaker/ui`: that entry fills `shareCart` in with the app's own basket lines
+  (`plugin.sharedCartLines()`, each product's `pk` and `quantity`, all of them or none) and the shop's
+  origin as the link's address (`storefrontUrl`; make it the app's universal link). The system share sheet
+  opens, and `cart_shared` is written only when the shopper did not dismiss it. Pass your own
+  `shareCart={{ baseUrl, getLines, share }}` to override any member.
+- **The link.** A link that opens the app with `?sw_cart=<key>` (a universal link or a deep link) is read
+  from `Linking` and App Maker's deep-link events: the lines go into the app's basket through the same
+  action a widget button uses, and an alert says what came of it (`2/3 added, 1 sold out`). A size that is
+  gone is reported, never guessed. For your own sheet call `Selwise.openSharedCart(url, host)` and
+  `sharedCartSummary(result)` from `@selwise/react-native`.
+
+Not yet verified on a live App Maker app: that a basket product carries `quantity` (the field the
+Akinon basket item itself has; `pk` and `sku` are the ones the cart reader was checked against). A product
+without it makes the basket unshareable, and the button is not drawn: never a wrong basket.
 
 ### Countdowns
 
@@ -460,8 +486,10 @@ The merchant answers three separate questions in the dashboard: the SCREEN
 selector — for an app channel the dashboard writes
 `[data-selwise-slot="pdp-under-info"]` from a picker), and WHAT is drawn
 (strategy, heading, segment, experiment, test mode). A strip with no point, or
-a point the screen does not mount, is drawn at the screen's LAST point rather
-than vanishing.
+with a custom name no screen of the catalogue has, is drawn at the screen's LAST
+point (mount it: a screen's last point must be one the app mounts). A strip sent
+to a point of ANOTHER screen is not drawn here, and neither is one sent to a
+point of this screen that the app does not mount.
 
 The catalogue (`slotUtils.SCREEN_SLOTS`, from the SDK), top to bottom per
 screen; the last name is the default:
@@ -766,10 +794,12 @@ manifest asks for.
 8. Check the dashboard's Application connection card: it lists this plugin's version,
    the SDK's, and the screens and points the app reported.
 
-A campaign button that points at an `app://` screen address is not opened by the
-plugin: App Maker has no map for Selwise's screen names. Send the merchant to a
-storefront path (`/baskets/basket/`), which opens the matching screen, or pass your
-own `host={{ navigate }}` to `<SelwiseProvider>`.
+A campaign button that points at an `app://` screen address opens the route the
+plugin maps that address to (`screenRoutes`, see the options above): the standard
+App Maker route, or the one you name. Only a screen with no route in your app
+(`app://checkout`, a single product) cannot be opened by its address alone; send the
+merchant to a storefront path (`/baskets/basket/`) for those, or pass your own
+`host={{ navigate }}` to `<SelwiseProvider>`.
 
 ### 0.12.0
 

@@ -49,3 +49,10 @@ describe('the message-link contract this SDK restates', () => {
     expect(source).toMatch(new RegExp(`valueMax: ${PARAM_VALUE_MAX},`));
   });
 });
+
+describe('readSharedCartKey', () => {
+  it('is covered with the basket specs in shared-cart.spec.ts, and never mixes into the attribution landing', () => {
+    // The key is not where the visitor came from: it must not ride on the recorded landing URL.
+    expect(readDeepLinkAttribution('myshop://basket?sw_cart=abcdefghjk&utm_source=x')?.landingUrl).toBe('myshop://basket?utm_source=x');
+  });
+});

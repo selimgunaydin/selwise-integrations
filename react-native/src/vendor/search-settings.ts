@@ -113,6 +113,63 @@ export type SearchSuggestionSection = (typeof SEARCH_SUGGESTION_SECTIONS)[number
 export const SEARCH_DENSITIES = ['comfortable', 'compact'] as const;
 export type SearchDensity = (typeof SEARCH_DENSITIES)[number];
 
+/**
+ * The look of the field Selwise draws: a full outline, a tinted fill with no
+ * outline, or a single line under the text. It decides which of the other
+ * field controls mean anything (an underline has no corners and no shadow).
+ */
+/**
+ * One body size, six steps, each a RATIO of it, in whole px: the ratios of the
+ * default 14px body (16 / 15 / 14 / 13 / 12 / 11), the small steps floored so a
+ * 12px body never prints 9px text. The storefront writes them as `--sws-fs*`
+ * variables and an app reads them as its text sizes: a size is never a literal.
+ */
+const SEARCH_TEXT_STEPS = [
+  ['lg', 1.14, 0],
+  ['title', 1.07, 0],
+  ['sm', 0.93, 12],
+  ['xs', 0.86, 11],
+  ['2xs', 0.79, 10],
+] as const;
+
+export type SearchTextSizes = Record<'body' | (typeof SEARCH_TEXT_STEPS)[number][0], number>;
+
+export function searchTextSizes(base: number): SearchTextSizes {
+  const sizes: Record<string, number> = { body: base };
+  for (const [name, ratio, floor] of SEARCH_TEXT_STEPS) sizes[name] = Math.max(floor, Math.round(base * ratio));
+  return sizes as SearchTextSizes;
+}
+
+/** A list row's image on the storefront, in px; an app scales its own rows from it (`searchTheme`). */
+export const SEARCH_DEFAULT_LIST_IMAGE_SIZE = 56;
+
+export const SEARCH_INPUT_VARIANTS = ['outlined', 'filled', 'underlined'] as const;
+export type SearchInputVariant = (typeof SEARCH_INPUT_VARIANTS)[number];
+
+/**
+ * What an EMPTY background and border of the field mean for each variant: ONE
+ * rule, drawn by the storefront (`--sws-input-bg` / `--sws-input-border`) and by
+ * an app (`searchInputTheme`) in their own colours. `surface` is the search's
+ * background, `tint` its alternate surface; a `none` border is transparent.
+ * A colour the merchant chose always wins.
+ */
+export const SEARCH_INPUT_DEFAULTS: Record<SearchInputVariant, { background: 'surface' | 'tint' | 'transparent'; border: 'line' | 'none' }> = {
+  outlined: { background: 'surface', border: 'line' },
+  filled: { background: 'tint', border: 'none' },
+  underlined: { background: 'transparent', border: 'line' },
+};
+
+export const SEARCH_INPUT_SHADOWS = ['none', 'soft', 'strong'] as const;
+export type SearchInputShadow = (typeof SEARCH_INPUT_SHADOWS)[number];
+
+/** Section headings over the suggestions ("Popular searches"): small capitals or the sentence as written. */
+export const SEARCH_HEADING_CASES = ['uppercase', 'normal'] as const;
+export type SearchHeadingCase = (typeof SEARCH_HEADING_CASES)[number];
+
+/** `auto` keeps each surface's own shadow (a dropdown is lighter than a modal). */
+export const SEARCH_SURFACE_SHADOWS = ['auto', 'none', 'soft', 'strong'] as const;
+export type SearchSurfaceShadow = (typeof SEARCH_SURFACE_SHADOWS)[number];
+
 export const SEARCH_IMAGE_ASPECTS = ['auto', '1/1', '3/4', '4/3'] as const;
 export type SearchImageAspect = (typeof SEARCH_IMAGE_ASPECTS)[number];
 
@@ -245,16 +302,56 @@ export interface SearchAppearance {
     muted: string;
     border: string;
     highlight: string;
+    /** The price a result and a suggested product print; empty follows the brand's price colour. */
+    price: string;
+    /** The sale price and the discount badge; empty follows the brand's sale colour. */
+    sale: string;
   };
   radius: number;
   density: SearchDensity;
   font: string;
-  input: { height: number; radius: number; icon: boolean };
+  /** The body text size in px; every smaller and larger text in the widget scales from it. */
+  textSize: number;
+  headings: SearchHeadingCase;
+  /** Off draws every surface and field without a transition. */
+  animations: boolean;
+  /** The category and suggestion chips; every colour left empty follows the search's own. */
+  chips: { background: string; text: string; border: string; activeBackground: string; activeText: string };
+  /** "View all results": empty background is the text colour, empty text the surface. */
+  viewAll: { background: string; color: string };
+  /** A result row in the list and compact layouts. */
+  list: { imageSize: number; hover: string };
+  /** What lies under and around an open surface. */
+  surface: { shadow: SearchSurfaceShadow; blur: number };
+  /**
+   * The field Selwise draws (a store's own field keeps the theme's style).
+   * Every colour left empty follows the search's own colours: `background` the
+   * surface (the tint for `filled`), `text` the text, `placeholder` the
+   * secondary text, `border` the border (none for `filled`), `focus` the
+   * accent, `iconColor` the secondary text.
+   */
+  input: {
+    height: number;
+    radius: number;
+    icon: boolean;
+    variant: SearchInputVariant;
+    background: string;
+    text: string;
+    placeholder: string;
+    border: string;
+    borderWidth: number;
+    focus: string;
+    /** The halo around a focused field, in px; 0 draws none. */
+    focusRing: number;
+    fontSize: number;
+    shadow: SearchInputShadow;
+    iconColor: string;
+  };
   grid: { columns: SearchGridColumns; minCardWidth: number; imageAspect: SearchImageAspect };
   chipRadius: number;
   overlayOpacity: number;
-  sizes: { panelMaxWidth: number; modalWidth: number; drawerWidth: number; drawerSide: SearchDrawerSide };
-  floatingButton: { size: number; background: string; color: string };
+  sizes: { panelMaxWidth: number; modalWidth: number; drawerWidth: number; drawerSide: SearchDrawerSide; fullscreenMaxWidth: number };
+  floatingButton: { size: number; background: string; color: string; radius: number; offset: number };
   customCss: string;
 }
 
@@ -351,6 +448,10 @@ export const SEARCH_SETTINGS_BOUNDS = {
   radius: { min: 0, max: 32 },
   inputHeight: { min: 32, max: 64 },
   inputRadius: { min: 0, max: 999 },
+  inputBorderWidth: { min: 0, max: 4 },
+  inputFocusRing: { min: 0, max: 6 },
+  /** Under 16px iOS Safari zooms the page in on focus; the widget raises it there (`styles.ts`). */
+  inputFontSize: { min: 12, max: 22 },
   minCardWidth: { min: 120, max: 320 },
   chipRadius: { min: 0, max: 999 },
   overlayOpacity: { min: 0, max: 100 },
@@ -358,6 +459,12 @@ export const SEARCH_SETTINGS_BOUNDS = {
   modalWidth: { min: 360, max: 1200 },
   drawerWidth: { min: 280, max: 720 },
   floatingButtonSize: { min: 40, max: 80 },
+  floatingButtonRadius: { min: 0, max: 999 },
+  floatingButtonOffset: { min: 8, max: 64 },
+  fullscreenMaxWidth: { min: 640, max: 2400 },
+  textSize: { min: 12, max: 18 },
+  listImageSize: { min: 40, max: 96 },
+  surfaceBlur: { min: 0, max: 16 },
 } as const;
 
 export const SEARCH_SETTINGS_TEXT_LIMITS = {
@@ -409,16 +516,38 @@ export function defaultSearchSettings(): SearchSettings {
       popularProducts: { enabled: true, source: 'dynamic', manual: [], max: 6 },
     },
     appearance: {
-      colors: { accent: '', background: '', text: '', muted: '', border: '', highlight: '' },
+      colors: { accent: '', background: '', text: '', muted: '', border: '', highlight: '', price: '', sale: '' },
       radius: 12,
       density: 'comfortable',
       font: '',
-      input: { height: 44, radius: 10, icon: true },
+      textSize: 14,
+      headings: 'uppercase',
+      animations: true,
+      chips: { background: '', text: '', border: '', activeBackground: '', activeText: '' },
+      viewAll: { background: '', color: '' },
+      list: { imageSize: SEARCH_DEFAULT_LIST_IMAGE_SIZE, hover: '' },
+      surface: { shadow: 'auto', blur: 0 },
+      input: {
+        height: 44,
+        radius: 10,
+        icon: true,
+        variant: 'outlined',
+        background: '',
+        text: '',
+        placeholder: '',
+        border: '',
+        borderWidth: 1,
+        focus: '',
+        focusRing: 3,
+        fontSize: 16,
+        shadow: 'none',
+        iconColor: '',
+      },
       grid: { columns: 'auto', minCardWidth: 180, imageAspect: 'auto' },
       chipRadius: 999,
       overlayOpacity: 45,
-      sizes: { panelMaxWidth: 1440, modalWidth: 720, drawerWidth: 480, drawerSide: 'right' },
-      floatingButton: { size: 56, background: '', color: '' },
+      sizes: { panelMaxWidth: 1440, modalWidth: 720, drawerWidth: 480, drawerSide: 'right', fullscreenMaxWidth: 1280 },
+      floatingButton: { size: 56, background: '', color: '', radius: 999, offset: 20 },
       customCss: '',
     },
     texts: {},
@@ -453,6 +582,28 @@ function bool(value: unknown, fallback: boolean): boolean {
 
 function str(value: unknown, max: number, fallback = ''): string {
   return typeof value === 'string' ? value.trim().slice(0, max) : fallback;
+}
+
+/**
+ * Every colour of the appearance document, by group. Normalizing and
+ * validating each walk THIS table, so a colour added to a group is added once
+ * (here) and cannot be read in one place and unchecked in the other.
+ */
+const APPEARANCE_COLOR_KEYS = {
+  colors: ['accent', 'background', 'text', 'muted', 'border', 'highlight', 'price', 'sale'],
+  chips: ['background', 'text', 'border', 'activeBackground', 'activeText'],
+  viewAll: ['background', 'color'],
+  list: ['hover'],
+  input: ['background', 'text', 'placeholder', 'border', 'focus', 'iconColor'],
+  floatingButton: ['background', 'color'],
+} as const;
+
+/** The colours of one group of `appearance`, read from the whole `appearance` record. */
+function colorsOf<G extends keyof typeof APPEARANCE_COLOR_KEYS>(appearance: Rec, group: G): Record<(typeof APPEARANCE_COLOR_KEYS)[G][number], string> {
+  const source = rec(appearance[group]);
+  const out: Record<string, string> = {};
+  for (const key of APPEARANCE_COLOR_KEYS[group]) out[key] = str(source[key], SEARCH_SETTINGS_TEXT_LIMITS.color);
+  return out as Record<(typeof APPEARANCE_COLOR_KEYS)[G][number], string>;
 }
 
 function strList(value: unknown, maxItems: number, maxLength: number): string[] {
@@ -660,27 +811,34 @@ export function normalizeSearchSettings(raw: unknown): SearchSettings {
 
   const a = rec(r.appearance);
   const da = d.appearance;
-  const ac = rec(a.colors);
   const ai = rec(a.input);
   const ag = rec(a.grid);
   const az = rec(a.sizes);
   const afb = rec(a.floatingButton);
+  const ali = rec(a.list);
+  const asu = rec(a.surface);
   const appearance: SearchAppearance = {
-    colors: {
-      accent: str(ac.accent, L.color),
-      background: str(ac.background, L.color),
-      text: str(ac.text, L.color),
-      muted: str(ac.muted, L.color),
-      border: str(ac.border, L.color),
-      highlight: str(ac.highlight, L.color),
-    },
+    colors: colorsOf(a, 'colors'),
     radius: int(a.radius, B.radius, da.radius),
     density: pick(a.density, SEARCH_DENSITIES, da.density),
     font: str(a.font, L.font),
+    textSize: int(a.textSize, B.textSize, da.textSize),
+    headings: pick(a.headings, SEARCH_HEADING_CASES, da.headings),
+    animations: bool(a.animations, da.animations),
+    chips: colorsOf(a, 'chips'),
+    viewAll: colorsOf(a, 'viewAll'),
+    list: { imageSize: int(ali.imageSize, B.listImageSize, da.list.imageSize), ...colorsOf(a, 'list') },
+    surface: { shadow: pick(asu.shadow, SEARCH_SURFACE_SHADOWS, da.surface.shadow), blur: int(asu.blur, B.surfaceBlur, da.surface.blur) },
     input: {
       height: int(ai.height, B.inputHeight, da.input.height),
       radius: int(ai.radius, B.inputRadius, da.input.radius),
       icon: bool(ai.icon, da.input.icon),
+      variant: pick(ai.variant, SEARCH_INPUT_VARIANTS, da.input.variant),
+      ...colorsOf(a, 'input'),
+      borderWidth: int(ai.borderWidth, B.inputBorderWidth, da.input.borderWidth),
+      focusRing: int(ai.focusRing, B.inputFocusRing, da.input.focusRing),
+      fontSize: int(ai.fontSize, B.inputFontSize, da.input.fontSize),
+      shadow: pick(ai.shadow, SEARCH_INPUT_SHADOWS, da.input.shadow),
     },
     grid: {
       columns: pick(typeof ag.columns === 'number' ? String(ag.columns) : ag.columns, SEARCH_GRID_COLUMNS, da.grid.columns),
@@ -694,11 +852,13 @@ export function normalizeSearchSettings(raw: unknown): SearchSettings {
       modalWidth: int(az.modalWidth, B.modalWidth, da.sizes.modalWidth),
       drawerWidth: int(az.drawerWidth, B.drawerWidth, da.sizes.drawerWidth),
       drawerSide: pick(az.drawerSide, SEARCH_DRAWER_SIDES, da.sizes.drawerSide),
+      fullscreenMaxWidth: int(az.fullscreenMaxWidth, B.fullscreenMaxWidth, da.sizes.fullscreenMaxWidth),
     },
     floatingButton: {
       size: int(afb.size, B.floatingButtonSize, da.floatingButton.size),
-      background: str(afb.background, L.color),
-      color: str(afb.color, L.color),
+      ...colorsOf(a, 'floatingButton'),
+      radius: int(afb.radius, B.floatingButtonRadius, da.floatingButton.radius),
+      offset: int(afb.offset, B.floatingButtonOffset, da.floatingButton.offset),
     },
     customCss: typeof a.customCss === 'string' ? a.customCss.slice(0, L.customCss) : '',
   };
@@ -790,14 +950,27 @@ const SHAPE: Record<string, readonly string[]> = {
   'suggestions.popularSearches': ['enabled', 'source', 'manual', 'blocked', 'max', 'display'],
   'suggestions.popularCategories': ['enabled', 'source', 'manual', 'max', 'display'],
   'suggestions.popularProducts': ['enabled', 'source', 'manual', 'max'],
-  appearance: ['colors', 'radius', 'density', 'font', 'input', 'grid', 'chipRadius', 'overlayOpacity', 'sizes', 'floatingButton', 'customCss'],
-  'appearance.colors': ['accent', 'background', 'text', 'muted', 'border', 'highlight'],
-  'appearance.input': ['height', 'radius', 'icon'],
-  'appearance.grid': ['columns', 'minCardWidth', 'imageAspect'],
-  'appearance.sizes': ['panelMaxWidth', 'modalWidth', 'drawerWidth', 'drawerSide'],
-  'appearance.floatingButton': ['size', 'background', 'color'],
   cart: ['enabled', 'platform', 'script'],
 };
+
+let derivedShape: Record<string, readonly string[]> | null = null;
+
+/**
+ * What a write may carry, by path: the literal above for the document's other
+ * parts, and `appearance` with each of its groups as the DEFAULT document holds
+ * them — a field is declared in the type and the default, never a third time as
+ * a list of keys. Built on first use: only a validator needs it, and the widget
+ * bundles this file without ever validating.
+ */
+function writeShape(): Record<string, readonly string[]> {
+  if (derivedShape) return derivedShape;
+  const appearance = defaultSearchSettings().appearance;
+  derivedShape = { ...SHAPE, appearance: Object.keys(appearance) };
+  for (const [key, value] of Object.entries(appearance)) {
+    if (value && typeof value === 'object') derivedShape[`appearance.${key}`] = Object.keys(value);
+  }
+  return derivedShape;
+}
 
 /**
  * Everything wrong with a write, or `[]`.
@@ -823,7 +996,7 @@ export function validateSearchSettings(
   }
 
   const walkShape = (value: unknown, path: string) => {
-    const allowed = SHAPE[path];
+    const allowed = writeShape()[path];
     if (!allowed) return;
     if (!value || typeof value !== 'object' || Array.isArray(value)) {
       at(path, 'type');
@@ -1010,14 +1183,30 @@ export function validateSearchSettings(
 
   // appearance
   const a = rec(r.appearance);
-  for (const [key, value] of Object.entries(rec(a.colors))) checkStr(value, `appearance.colors.${key}`, L.color);
+  for (const [group, keys] of Object.entries(APPEARANCE_COLOR_KEYS)) {
+    const part = rec(a[group]);
+    for (const key of keys) checkStr(part[key], `appearance.${group}.${key}`, L.color);
+  }
   checkInt(a.radius, 'appearance.radius', B.radius);
   checkOne(a.density, 'appearance.density', SEARCH_DENSITIES);
   checkStr(a.font, 'appearance.font', L.font);
+  checkInt(a.textSize, 'appearance.textSize', B.textSize);
+  checkOne(a.headings, 'appearance.headings', SEARCH_HEADING_CASES);
+  checkBool(a.animations, 'appearance.animations');
+  const ali = rec(a.list);
+  checkInt(ali.imageSize, 'appearance.list.imageSize', B.listImageSize);
+  const asu = rec(a.surface);
+  checkOne(asu.shadow, 'appearance.surface.shadow', SEARCH_SURFACE_SHADOWS);
+  checkInt(asu.blur, 'appearance.surface.blur', B.surfaceBlur);
   const ai = rec(a.input);
   checkInt(ai.height, 'appearance.input.height', B.inputHeight);
   checkInt(ai.radius, 'appearance.input.radius', B.inputRadius);
   checkBool(ai.icon, 'appearance.input.icon');
+  checkOne(ai.variant, 'appearance.input.variant', SEARCH_INPUT_VARIANTS);
+  checkInt(ai.borderWidth, 'appearance.input.borderWidth', B.inputBorderWidth);
+  checkInt(ai.focusRing, 'appearance.input.focusRing', B.inputFocusRing);
+  checkInt(ai.fontSize, 'appearance.input.fontSize', B.inputFontSize);
+  checkOne(ai.shadow, 'appearance.input.shadow', SEARCH_INPUT_SHADOWS);
   const ag = rec(a.grid);
   checkOne(ag.columns, 'appearance.grid.columns', SEARCH_GRID_COLUMNS);
   checkInt(ag.minCardWidth, 'appearance.grid.minCardWidth', B.minCardWidth);
@@ -1029,10 +1218,11 @@ export function validateSearchSettings(
   checkInt(az.modalWidth, 'appearance.sizes.modalWidth', B.modalWidth);
   checkInt(az.drawerWidth, 'appearance.sizes.drawerWidth', B.drawerWidth);
   checkOne(az.drawerSide, 'appearance.sizes.drawerSide', SEARCH_DRAWER_SIDES);
+  checkInt(az.fullscreenMaxWidth, 'appearance.sizes.fullscreenMaxWidth', B.fullscreenMaxWidth);
   const afb = rec(a.floatingButton);
   checkInt(afb.size, 'appearance.floatingButton.size', B.floatingButtonSize);
-  checkStr(afb.background, 'appearance.floatingButton.background', L.color);
-  checkStr(afb.color, 'appearance.floatingButton.color', L.color);
+  checkInt(afb.radius, 'appearance.floatingButton.radius', B.floatingButtonRadius);
+  checkInt(afb.offset, 'appearance.floatingButton.offset', B.floatingButtonOffset);
   checkStr(a.customCss, 'appearance.customCss', L.customCss);
 
   // texts
@@ -1147,6 +1337,15 @@ export const SEARCH_SURFACE_RULES: Record<SearchSurface, { field: 'page' | 'own'
 };
 
 /** Which field on the PAGE this placement has: the store's, an embedded one, or none. */
+/**
+ * The surface a device opens: a phone's own, or the desktop's while its choice
+ * is `same`. The one place that rule is written (`resolveSearchPlacement`, the
+ * dashboard's "which surfaces does this draft use").
+ */
+export function searchSurfaceFor(placement: SearchPlacement, device: 'desktop' | 'mobile'): SearchSurface {
+  return device === 'mobile' && placement.mobile.surface !== 'same' ? placement.mobile.surface : placement.desktop.surface;
+}
+
 export function searchPageInput(settings: SearchSettings): 'store' | 'embed' | null {
   const input = settings.placement.input;
   if (input.source === 'store') return 'store';

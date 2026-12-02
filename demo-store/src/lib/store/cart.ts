@@ -75,8 +75,33 @@ export function ensureCartId(user?: User | null): string {
   return id;
 }
 
+/**
+ * Codes the store accepts without a row of their own: the families Selwise hands out from its
+ * coupon pools. The store does not keep the pools' codes (a pool's stock is Selwise's), it
+ * knows what a family is worth: a welcome code is 10% off, a prize-wheel code names its prize.
+ * They are not listed on "Kuponlarım" either, because nobody owns them until a pool gives one.
+ */
+export function poolCoupon(raw: string): Coupon | undefined {
+  const code = raw.trim().toUpperCase();
+  const make = (kind: Coupon['kind'], value: number, minTotal: number, description: string): Coupon => ({
+    code,
+    kind,
+    value,
+    min_total: minTotal,
+    description,
+    active: 1,
+  });
+  if (/^ARDHG-[A-Z0-9]{6}$/.test(code)) return make('percent', 10, 0, 'Hoş geldin kuponu: %10 indirim');
+  const wheel = /^ARDCARK(\d{1,2})$/.exec(code);
+  if (wheel) return make('percent', Number(wheel[1]), 0, `Şans çarkı: %${wheel[1]} indirim`);
+  if (code === 'ARDCARK100TL') return make('amount', 100, 750, 'Şans çarkı: 750 TL üzeri 100 TL indirim');
+  if (code === 'ARDKARGO') return make('shipping', 0, 0, 'Şans çarkı: ücretsiz kargo');
+  return undefined;
+}
+
 export function getCoupon(code: string): Coupon | undefined {
-  return db().prepare('SELECT * FROM coupons WHERE code = ? AND active = 1').get(code.trim().toUpperCase()) as Coupon | undefined;
+  const row = db().prepare('SELECT * FROM coupons WHERE code = ? AND active = 1').get(code.trim().toUpperCase()) as Coupon | undefined;
+  return row ?? poolCoupon(code);
 }
 
 export function loadCart(id: string | null): CartView {

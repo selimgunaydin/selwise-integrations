@@ -105,4 +105,31 @@ function cartKey(cart) {
   return cart.total + '|' + cart.itemCount + '|' + (cart.currency || '') + '|' + codes;
 }
 
-module.exports = { basketCart, cartKey, lineCodes };
+/**
+ * The basket's lines as a shared basket takes them — `{ code, quantity }`, `code` being the `pk` the
+ * app's own basket action posts (`addToCart({ pk }, quantity)`), ALL of them or none: a line with no
+ * `pk` or no whole quantity makes the whole answer `null` (a basket is never shared with a line silently
+ * missing). `null` for an empty or unreadable basket too; the caller tells the two apart with `basketCart`.
+ *
+ * The line's quantity is read off rn-framework-shop's basket `Product` (`quantity`). That field name is
+ * the Akinon basket item's own (`basketitem_set[].quantity`) and is NOT yet confirmed against a live App
+ * Maker app: a project whose products carry none yields `null` here and the button is simply not drawn,
+ * never a wrong basket.
+ */
+function basketLines(state) {
+  const basket = state && state.basket && state.basket.basket;
+  const products = basket && Array.isArray(basket.products) ? basket.products : null;
+  if (!products || products.length === 0) return null;
+  const byCode = new Map();
+  for (const product of products) {
+    if (!product || typeof product !== 'object') return null;
+    const raw = product.pk;
+    const code = typeof raw === 'string' || typeof raw === 'number' ? String(raw).trim() : '';
+    const quantity = Number(product.quantity);
+    if (!code || code.length > 128 || !Number.isFinite(quantity) || quantity < 1) return null;
+    byCode.set(code, (byCode.get(code) || 0) + Math.floor(quantity));
+  }
+  return Array.from(byCode, ([code, quantity]) => ({ code, quantity }));
+}
+
+module.exports = { basketCart, cartKey, lineCodes, basketLines };

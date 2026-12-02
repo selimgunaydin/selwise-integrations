@@ -7,6 +7,22 @@ import {
 } from './vendor/consent-categories.js';
 import { generateId, IdentityManager } from './core/ids.js';
 import { messageMedium, readDeepLinkAttribution, type DeepLinkAttribution } from './core/deep-link.js';
+import {
+  NO_SHARED_CART_LINES,
+  SharedCartOpened,
+  addSharedCartLines,
+  sharedCartKeyOfSource,
+  type SharedCartAnswer,
+  type SharedCartHost,
+  type SharedCartOpenResult,
+} from './core/shared-cart.js';
+import {
+  SHARED_CART_EVENTS,
+  normalizeSharedCartLines,
+  sharedCartExceedsBounds,
+  sharedCartLink,
+  type SharedCartLine,
+} from './vendor/shared-cart.js';
 import { PushDeviceRegistrar, normalizePushRegistration, pushLinkOf } from './core/push-device.js';
 import { readQaLink, type QaOverride } from './core/qa-link.js';
 import { isEphemeralStorage, MemoryStorage, SafeStorage } from './core/storage.js';
@@ -22,6 +38,8 @@ import {
   type SurfaceFilter,
 } from './core/surfaces.js';
 import { normalizeProductInput, type ProductInput } from './core/product.js';
+import { CouponClaims } from './core/coupon.js';
+import { readGamePlay, type GamePlayOutcome } from './core/game.js';
 import { Emitter, type Unsubscribe } from './core/events.js';
 import {
   NO_SCREEN,
@@ -39,6 +57,8 @@ import {
   type NotShownReport,
 } from './core/not-shown.js';
 import type { AppExplainReason } from './vendor/app-not-shown.js';
+import { newsletterSubmitChannels } from './vendor/newsletter-consent.js';
+import { gameMarketingConsentFields } from './vendor/games.js';
 import {
   applyScreenSlotArms,
   screenSlotArmAt,
@@ -56,12 +76,19 @@ import {
   type GoalReachedDetail,
 } from './core/goal-bar.js';
 import {
+  contentUsesDeliveryPlaceholders,
   normalizeGoalBarContent,
   resolveGoalBar as resolveGoalBarView,
   withProductSignals,
   type DynamicCart,
+  type DynamicCoupon,
   type GoalBarView,
 } from './vendor/dynamic-content.js';
+import type { DeliveryCalendar } from './vendor/delivery.js';
+import type { PublicSizeChartResponse } from './vendor/size-chart.js';
+import { readConfigSizeAdvisor, type ConfigSizeAdvisor } from './vendor/size-advisor.js';
+import type { AppFinder } from './core/finder.js';
+import type { FinderStepRequest, FinderStepResponse } from './vendor/finder-session.js';
 import { normalizeRemoteConfig, type RemoteConfig } from './core/remote-config.js';
 import { AppPresence, isActiveAppState } from './core/presence.js';
 import { isInControlGroup } from './vendor/control-group.js';
@@ -108,6 +135,7 @@ import { appScreenOfUrl } from './vendor/app-surfaces.js';
 import {
   SelwiseApiError,
   type ConsentSnapshot,
+  type EntityType,
   type OrderInput,
   type PushPermission,
   type PushPlatform,
@@ -128,9 +156,16 @@ import {
   type TrackOptions,
 } from './types.js';
 
-export const SDK_VERSION = '2.0.1';
+export const SDK_VERSION = '2.0.2';
 
 /** How many links opened before init() resolves are kept for it. */
+/** The entity a shared basket's events are about when no `share_cart` campaign made the link. */
+const SHARED_CART_ENTITY: EntityType = 'shared_cart';
+
+/** Whose results a shared basket's event is: the campaign's whose button made the link, else the basket's own entity. */
+function sharedCartEntity(campaignId: string | null | undefined): Pick<TrackOptions, 'entityType' | 'entityId'> {
+  return campaignId ? { entityType: 'campaign', entityId: campaignId } : { entityType: SHARED_CART_ENTITY };
+}
 const PENDING_DEEP_LINKS_MAX = 5;
 
 const DEFAULT_API_URL = 'https://api.selwise.com/api/v1';
@@ -311,6 +346,8 @@ export class Selwise {
    * A new session starts an empty set, so the set never outgrows one session.
    */
   private readonly recordedLandings = new Set<string>();
+  /** Shared baskets (`?sw_cart=`) this install opened — memory only: a re-render is one landing. */
+  private readonly sharedCartsOpened = new SharedCartOpened();
   private recordedLandingsSession: string | null = null;
   /** Links handed over before init() resolved, recorded when it does. */
   private readonly pendingDeepLinks: string[] = [];
@@ -1338,6 +1375,160 @@ export class Selwise {
   }
 
   /**
+   * Read the shared basket a link (or a bare key) names: its lines with the
+   * catalogue's CURRENT stock and, for a line whose size may be gone, the
+   * product's options. Resolves `null` when the argument names no basket or the
+   * request failed — a failure is not "no such link". `status` on the answer says
+   * `found`, `expired` or `unknown`.
+   */
+  async readSharedCart(source: string): Promise<SharedCartAnswer | null> {
+    const key = sharedCartKeyOfSource(source);
+    if (!key || !this.initialized || this.destroyed) return null;
+    try {
+      const body = (await this.endpointsApi.getSharedCart(key)) as Partial<SharedCartAnswer> | null;
+      if (!body || (body.status !== 'found' && body.status !== 'expired' && body.status !== 'unknown')) return null;
+      return {
+        status: body.status,
+        lines: Array.isArray(body.lines) ? body.lines : [],
+        expiresAt: typeof body.expiresAt === 'string' ? body.expiresAt : null,
+        campaignId: typeof body.campaignId === 'string' && body.campaignId ? body.campaignId : null,
+      };
+    } catch (error) {
+      this.log('readSharedCart failed', error);
+      return null;
+    }
+  }
+
+  /**
+   * A shared-basket link opened the app: put its lines into the HOST's basket.
+   *
+   * ```ts
+   * Linking.addEventListener('url', async ({ url }) => {
+   *   const result = await Selwise.openSharedCart(url, { addToCart: myBasket.add });
+   *   if (result) showSummary(result); // "3 of 4 added, 1 sold out"
+   * });
+   * ```
+   *
+   * What it does is what the storefront's landing does: lines go in one after
+   * another with their real quantity (`host.addToCart({ code, quantity })`), a
+   * sold-out line is not sent, a line whose size is gone is asked about through
+   * `host.chooseOptions` (without it, reported as `needsSize`, never guessed),
+   * and a refusal is reported as one. Putting something in the shopper's own
+   * basket is their action and needs no consent; WHAT THE LINK DID is a
+   * measurement (`shared_cart_opened`, `shared_cart_added`) and goes through the
+   * event pipe, where consent is judged. Nothing is stored on the device.
+   *
+   * Resolves `null` when the argument names no shared basket, and `{ status: 'already_opened' }` when this
+   * install already opened it (a screen that re-renders calls this twice): nothing is added again, and
+   * `sharedCartSummary` says so in the shopper's words instead of leaving the second tap silent.
+   */
+  async openSharedCart(source: string, host: SharedCartHost): Promise<SharedCartOpenResult | null> {
+    const key = sharedCartKeyOfSource(source);
+    if (!key || !host || typeof host.addToCart !== 'function') return null;
+    if (!this.sharedCartsOpened.first(key)) return { status: 'already_opened', ...NO_SHARED_CART_LINES };
+    const answer = await this.readSharedCart(key);
+    if (!answer) {
+      // Unreachable is not opened: the same link may be tried again.
+      this.sharedCartsOpened.forget(key);
+      return { status: 'unavailable', ...NO_SHARED_CART_LINES };
+    }
+    this.track(SHARED_CART_EVENTS.opened, { ...sharedCartEntity(answer.campaignId), metadata: { status: answer.status } });
+    if (answer.status !== 'found') return { status: answer.status, ...NO_SHARED_CART_LINES };
+    if (answer.lines.length === 0) return { status: 'unavailable', ...NO_SHARED_CART_LINES };
+
+    const result = await addSharedCartLines(answer.lines, host);
+    this.track(SHARED_CART_EVENTS.added, {
+      ...sharedCartEntity(answer.campaignId),
+      metadata: {
+        requested: result.requested,
+        added: result.added,
+        soldOut: result.soldOut,
+        needsSize: result.needsSize,
+        failed: result.failed,
+      },
+    });
+    return result;
+  }
+
+  /**
+   * Turn the app's basket into a link. The host passes the basket's lines
+   * (`{ code, quantity }`, `code` being what ITS basket takes) and the
+   * address a recipient should open — its own universal link, e.g.
+   * `https://m.myshop.com` — and gets the link back to hand over.
+   * Nothing about the shopper is sent: lines only.
+   *
+   * ```ts
+   * const shared = await Selwise.shareCart(basket.lines, {
+   *   baseUrl: 'https://m.myshop.com',
+   *   // The SDK records the share (`cart_shared`) only when this says the link was handed over.
+   *   handOver: async (url) => (await Share.share({ message: url })).action !== Share.dismissedAction,
+   * });
+   * ```
+   *
+   * A share is counted when the link was really handed over: without `handOver` the link is only
+   * made, and a host that shares it itself calls `trackCartShared(shared)` once the shopper has
+   * not dismissed the sheet — a link made and never sent is not a share (the first version counted
+   * the making, so a dismissed sheet still raised the campaign's share count).
+   */
+  async shareCart(
+    lines: ReadonlyArray<SharedCartLine>,
+    options: {
+      baseUrl: string;
+      /** The `share_cart` campaign whose button is pressed: the link is made for it. */
+      campaignId?: string;
+      /** Hands the link to the shopper. Resolve `false` when it was dismissed; anything else records the share. */
+      handOver?: (url: string) => boolean | void | Promise<boolean | void>;
+    }
+  ): Promise<
+    | { status: 'created'; key: string; url: string; expiresAt: string | null; /** `null`: no `handOver` was given, so nothing was recorded. */ shared: boolean | null }
+    | { status: 'empty' | 'tooMany' | 'rateLimited' | 'unavailable' | 'failed' }
+  > {
+    // Too big is said before cleaning shortens it: the recipient must not get a smaller basket than was shared.
+    if (sharedCartExceedsBounds(lines)) return { status: 'tooMany' };
+    const clean = normalizeSharedCartLines(lines) ?? [];
+    if (clean.length === 0) return { status: 'empty' };
+    if (!this.initialized || this.destroyed || typeof options?.baseUrl !== 'string' || !options.baseUrl.trim()) {
+      return { status: 'unavailable' };
+    }
+    try {
+      const campaignId = typeof options.campaignId === 'string' && options.campaignId ? options.campaignId : undefined;
+      const answer = await this.endpointsApi.createSharedCart({ lines: clean, ...(campaignId ? { campaignId } : {}) });
+      if (answer?.status === 'rate_limited') return { status: 'rateLimited' };
+      if (answer?.status !== 'created' || typeof answer.key !== 'string') return { status: 'unavailable' };
+      const created = {
+        status: 'created' as const,
+        key: answer.key,
+        url: sharedCartLink(options.baseUrl.trim(), answer.key),
+        expiresAt: answer.expiresAt ?? null,
+      };
+      if (!options.handOver) return { ...created, shared: null };
+      let shared = true;
+      try {
+        shared = (await options.handOver(created.url)) !== false;
+      } catch (error) {
+        // error-surface: a sheet that would not open still made the link; the shopper can press again
+        this.log('shareCart hand-over failed', error);
+        shared = false;
+      }
+      if (shared) this.trackCartShared({ ...created, lines: clean.length, campaignId });
+      return { ...created, shared };
+    } catch (error) {
+      this.log('shareCart failed', error);
+      // The guard's own 429 (this address made too many) is a wait, not a fault.
+      if (error instanceof SelwiseApiError && error.status === 429) return { status: 'rateLimited' };
+      return { status: 'failed' };
+    }
+  }
+
+  /**
+   * Record that a link `shareCart` made was handed over (`cart_shared`) — for a host that shares it
+   * itself instead of passing `handOver`. Call it only for a share that was NOT dismissed.
+   */
+  trackCartShared(shared: { lines?: number; campaignId?: string | null }): void {
+    this.track(SHARED_CART_EVENTS.shared, { ...sharedCartEntity(shared.campaignId), metadata: { lines: shared.lines ?? 0 } });
+  }
+
+  /**
    * Flushes the queue. Concurrent callers share one in-flight flush, so a
    * size-triggered flush and the timer cannot double-send.
    */
@@ -2100,7 +2291,12 @@ export class Selwise {
       behavior,
       cart,
       product: onScreenProduct,
+      // The code each campaign that says `{coupon.code}` claimed for this shopper (claimed here,
+      // before the words are filled: a campaign waits for its code rather than print raw braces).
+      coupons: this.couponsFor(onScreen),
       format: { ...(locale ? { locale } : {}), currency: this.remote?.currency ?? null },
+      // Read at THIS moment: the delivery words move with the clock, and `SelwiseSurfaces` asks again on a timer.
+      delivery: { calendar: this.remote?.delivery ?? null, now: Date.now() },
     };
 
     // The segments of every surface that reaches that step, asked in ONE request.
@@ -2346,6 +2542,25 @@ export class Selwise {
   }
 
   /**
+   * The channel's delivery calendar (`/config` `channel.delivery`), or null when the
+   * channel states none or `/config` has not been read yet. What a `channel_calendar`
+   * countdown counts to — `countdownTarget(content, now, client.deliveryCalendar())` —
+   * and what the `{delivery.*}` words are said from; `deliveryPromise` answers it.
+   */
+  deliveryCalendar(): DeliveryCalendar | null {
+    return this.remote?.delivery ?? null;
+  }
+
+  /**
+   * Does any surface of this channel say the delivery promise (`{delivery.*}`)? Those
+   * words move with the clock, so a host (or `SelwiseSurfaces`) that wants them fresh
+   * asks `getSurfaces` again every half minute — and only while this is true.
+   */
+  sayingDelivery(): boolean {
+    return (this.surfaces ?? []).some((surface) => contentUsesDeliveryPlaceholders(surface.content));
+  }
+
+  /**
    * Is this visitor in the channel's global CONTROL GROUP?
    *
    * The same rule as the browser widget and the API's SQL
@@ -2529,6 +2744,62 @@ export class Selwise {
   }
 
   /**
+   * The size chart that serves a product, for `<SelwiseSizeAdvisor>`: waits for `/config`, then asks only
+   * when the channel switched the advisor on (and has a chart) — a channel that did not never costs a request.
+   * Never throws: a failed read is "no chart" (the component draws nothing), the web button's answer too.
+   */
+  async getSizeChart(code: string, signal?: AbortSignal): Promise<PublicSizeChartResponse | null> {
+    this.assertReady();
+    try {
+      await this.loadRemoteConfig();
+      if (!this.remote?.sizeAdvisor.enabled) return null;
+      return await this.endpointsApi.getSizeChart(code, signal);
+    } catch (error) {
+      this.log('size chart unavailable', error);
+      return null;
+    }
+  }
+
+  /**
+   * How the size advisor looks on this channel and what it says (`/config` `sizeAdvisor`: the look, the phone's
+   * layer, the words), for `<SelwiseSizeAdvisor>`: waits for `/config`. The defaults (an unset look) on a failed read.
+   */
+  async getSizeAdvisorSettings(): Promise<ConfigSizeAdvisor> {
+    try {
+      await this.loadRemoteConfig();
+    } catch (error) {
+      this.log('size advisor settings unavailable', error);
+    }
+    return this.remote?.sizeAdvisor ?? readConfigSizeAdvisor(null);
+  }
+
+  /**
+   * The channel's live product finders and where each is offered (`/config` `finders`), for
+   * `<SelwiseFinder>`: waits for `/config`. Never throws — a failed read is "no finder", and the
+   * component draws nothing, exactly as the website's launcher does.
+   */
+  async getFinders(): Promise<AppFinder[]> {
+    this.assertReady();
+    try {
+      await this.loadRemoteConfig();
+      return [...(this.remote?.finders ?? [])];
+    } catch (error) {
+      this.log('finders unavailable', error);
+      return [];
+    }
+  }
+
+  /**
+   * One step of a finder (`FinderStepRequest`). Throws on a failure — an ended session is a `SelwiseApiError`
+   * with `status` 410 — because the finder's screen has a retry and a restart for each, and a swallowed
+   * failure would be a blank panel.
+   */
+  async finderStep(finderId: string, request: FinderStepRequest, sessionId: string | null, signal?: AbortSignal): Promise<FinderStepResponse> {
+    this.assertReady();
+    return this.endpointsApi.finderStep(finderId, request, sessionId, signal);
+  }
+
+  /**
    * The app's language changed. The merchant's text is read again in it: the
    * cached `/config` and enrichment are dropped, and the next `getSurfaces()`,
    * `getEnrichment()`, recommendation or search call asks in the new language.
@@ -2659,12 +2930,14 @@ export class Selwise {
       locale?: string;
       surfaceId?: string;
       /**
-       * An SMS opt-in, as on the web form: the number AND the shopper's own tick on
-       * the consent line. A number without `smsConsent` is not sent — typing a
-       * phone number is not consent to be texted.
+       * A phone opt-in, as on the web form: the number AND the shopper's own tick on
+       * the channel's consent line — `smsConsent` for texts, `whatsappConsent` for
+       * WhatsApp, each on its own. A number with neither is not sent — typing a
+       * phone number is not consent to be texted or messaged.
        */
       phone?: string;
       smsConsent?: boolean;
+      whatsappConsent?: boolean;
       /**
        * The consent wording the form showed next to the field, exactly as shown,
        * and the version of that wording: the opt-in's evidence (a permission with
@@ -2677,7 +2950,11 @@ export class Selwise {
     } = {}
   ): Promise<{ success: boolean }> {
     this.assertReady();
-    const phone = extra.smsConsent && extra.phone ? extra.phone.trim() : '';
+    const phoneChannels = [
+      ...(extra.smsConsent ? (['sms'] as const) : []),
+      ...(extra.whatsappConsent ? (['whatsapp'] as const) : []),
+    ];
+    const phone = phoneChannels.length > 0 && extra.phone ? extra.phone.trim() : '';
     // The API's bounds (a longer value is a 400 that would lose the signup).
     const consentText = (extra.consentText ?? '').trim().slice(0, 1000);
     const sourcePath = extra.sourcePath ?? this.currentPageUrl;
@@ -2686,7 +2963,7 @@ export class Selwise {
     const response = await this.endpointsApi.subscribeNewsletter({
       email,
       ...(extra.fullName ? { fullName: extra.fullName } : {}),
-      ...(phone ? { phone, channels: ['email', 'sms'] as Array<'email' | 'sms'> } : {}),
+      ...(phone ? { phone, channels: newsletterSubmitChannels(phoneChannels) } : {}),
       ...(extra.locale ? { locale: extra.locale } : {}),
       visitorId: this.identity.getVisitorId(),
       ...(siteUserId ? { siteUserId } : {}),
@@ -2763,7 +3040,13 @@ export class Selwise {
    * proof the strip was on screen, so it records the arm's exposure too if
    * the impression never did (deduplicated, so this costs nothing otherwise).
    */
-  trackRecommendationClick(widgetId: string, itemCode: string, position?: number): void {
+  trackRecommendationClick(
+    widgetId: string,
+    itemCode: string,
+    position?: number,
+    /** A Shop the Look point's own keys (`boardId`, `hotspotId`): which picture and which point was pressed. */
+    extra?: Record<string, string>,
+  ): void {
     if (!this.initialized || this.destroyed) return;
     const arm = this.trackedArm(widgetId);
     if (arm.hidden) return;
@@ -2772,7 +3055,7 @@ export class Selwise {
       entityType: 'recommendation',
       entityId: drawnId,
       productItemCode: itemCode,
-      metadata: position === undefined ? { widgetId: drawnId } : { widgetId: drawnId, position },
+      metadata: { widgetId: drawnId, ...(position === undefined ? {} : { position }), ...(extra ?? {}) },
     });
     if (arm.assignment) {
       this.recordExperimentExposure(arm.assignment);
@@ -2805,7 +3088,7 @@ export class Selwise {
    */
   trackRecommendationAddAll(
     widgetId: string,
-    outcome: { requested: number; added: number; failed: number; needsSize: number }
+    outcome: { requested: number; added: number; failed: number; needsSize: number; boardId?: string }
   ): void {
     if (!this.initialized || this.destroyed) return;
     const arm = this.trackedArm(widgetId);
@@ -2967,6 +3250,7 @@ export class Selwise {
       cart,
       product,
       format: { currency: this.remote?.currency ?? null },
+      delivery: { calendar: this.remote?.delivery ?? null, now: Date.now() },
     };
 
     const drawable: ScenarioSurface[] = [];
@@ -3480,7 +3764,83 @@ export class Selwise {
     };
   }
 
-  /** Does the visitor's consent answer allow this request (`CONSENT_CHANNEL_CATEGORIES`)? */
+  private couponClaims?: CouponClaims;
+
+  private couponBook(): CouponClaims {
+    if (!this.couponClaims) {
+      // The request names the CAMPAIGN and nobody else (no visitor id, no consent snapshot): the server
+      // records no person.
+      this.couponClaims = new CouponClaims((campaignId) => this.endpointsApi.claimCoupon({ campaignId }));
+    }
+    return this.couponClaims;
+  }
+
+  /**
+   * What the surfaces on this screen say for the code at the draw: the STAND-IN (`COUPON_STAND_IN`),
+   * or a final "no" the session already holds. Nothing is claimed here: a code is taken when the
+   * surface is SHOWN (`claimSurfaceCoupon`, called by `SelwiseSurfaces`).
+   */
+  private couponsFor(surfaces: readonly Surface[]) {
+    return this.couponBook().snapshot(surfaces);
+  }
+
+  /**
+   * The code of a surface that has just been shown (once per campaign per session; a failed request
+   * is asked again at the next display). `{ known: false }` when the pool cannot give one.
+   */
+  claimSurfaceCoupon(surface: Pick<Surface, 'id'>): Promise<DynamicCoupon> {
+    return this.couponBook().claimFor(surface.id);
+  }
+
+  /** Did the server ANSWER for this campaign (a code, an empty pool, an unavailable one)? A failed request did not. */
+  couponAnswered(campaignId: string): boolean {
+    return this.couponBook().held(campaignId) !== undefined;
+  }
+
+  /**
+   * One play of a game surface (`spin_wheel`, `scratch_card`, `gift_box`). The SERVER picks the
+   * prize and claims its code in this request; the app animates what comes back
+   * (the games contract). Never throws: a request that failed is `failed`, and the same
+   * shopper asking again draws again (the server remembers nobody; "show the game once" is the surface's
+   * frequency cap on the device, `couponShowOnce`). Without analytics consent the
+   * request carries no visitor id, and the campaign must allow it (`allowWithoutConsent`).
+   */
+  async playGame(
+    surfaceId: string,
+    /**
+     * The e-mail gate's half (`requireEmail`): the address, the screen and — ONLY when the shopper ticked the
+     * game's own separate marketing box — `marketingConsent: true` (the server records its own copy of the
+     * box's wording as the proof). The address is kept as a contact; it carries no marketing permission
+     * unless `marketingConsent` is set.
+     */
+    signup?: { email: string; marketingConsent?: boolean; sourcePath?: string }
+  ): Promise<GamePlayOutcome> {
+    this.assertReady();
+    try {
+      const tied = this.consentAllows('gamePlay');
+      const body = await this.endpointsApi.playGame(surfaceId, {
+        consentSnapshot: this.consent.get(),
+        ...(tied ? { visitorId: this.identity.getVisitorId() } : {}),
+        ...(signup && signup.email.trim()
+          ? {
+              email: signup.email.trim().toLowerCase(),
+              ...(this.http.getLocale() ? { locale: this.http.getLocale() as string } : {}),
+              ...(signup.sourcePath ? { sourcePath: signup.sourcePath.slice(0, 255) } : {}),
+              ...gameMarketingConsentFields(signup.marketingConsent),
+            }
+          : {}),
+      });
+      const outcome = readGamePlay(body);
+      // Every prize is out: the surface says so on the device (`Selwise.explain()`), as the web's does.
+      if (outcome.kind === 'exhausted') {
+        this.notShown.note('draw', this.currentPageUrl ?? '', { id: surfaceId, kind: 'campaign', reason: 'pool_exhausted' });
+      }
+      return outcome;
+    } catch {
+      return { kind: 'failed' };
+    }
+  }
+
   private consentAllows(channel: ConsentChannel): boolean {
     return this.consent.hasCategory(CONSENT_CHANNEL_CATEGORIES[channel]);
   }

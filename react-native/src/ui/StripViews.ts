@@ -1,6 +1,8 @@
 import { createElement as h, useCallback, useEffect, useMemo, useRef, useState, type ComponentType, type ReactElement, type ReactNode } from 'react';
 import { FlatList, Pressable, ScrollView, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import { parseColor, type AppStyleContext } from '../vendor/app-style.js';
+import { getFontWeight } from '../vendor/font-weight.js';
+import { ownValue } from '../vendor/own-value.js';
 import { shopperString } from '../vendor/shopper-strings.js';
 import type { LookSettings } from '../vendor/look-settings.js';
 import type { SelwiseProduct } from '../types.js';
@@ -241,7 +243,6 @@ export function RoleTabs(props: ViewBase & { language: 'tr' | 'en'; textColor: s
    -------------------------------------------------------------------------- */
 
 const TOTAL_SIZE: Record<string, number> = { sm: 13, md: 14, lg: 20 };
-const TOTAL_WEIGHT: Record<string, string> = { normal: '400', semibold: '600', bold: '700' };
 const BUTTON_SIZE: Record<string, { paddingVertical: number; paddingHorizontal: number; fontSize: number }> = {
   sm: { paddingVertical: 6, paddingHorizontal: 12, fontSize: 13 },
   md: { paddingVertical: 10, paddingHorizontal: 18, fontSize: 14 },
@@ -264,7 +265,7 @@ function lookTotalStyles(settings: LookSettings, ctx: AppStyleContext, textColor
   const color = parseColor(settings.totalColor, ctx) ?? textColor;
   const background = parseColor(settings.totalBackground, ctx);
   const radius = Number.parseFloat(tokenOf(ctx, '--selwise-radius', '8')) || 0;
-  const align = ALIGN[settings.totalAlign] ?? 'flex-start';
+  const align = ownValue(ALIGN, settings.totalAlign, 'flex-start');
   const split = settings.totalLayout === 'split';
   const stacked = settings.totalLayout === 'stacked';
   return {
@@ -279,8 +280,8 @@ function lookTotalStyles(settings: LookSettings, ctx: AppStyleContext, textColor
     },
     text: {
       color,
-      fontSize: TOTAL_SIZE[settings.totalSize] ?? 14,
-      fontWeight: TOTAL_WEIGHT[settings.totalWeight] ?? '600',
+      fontSize: ownValue(TOTAL_SIZE, settings.totalSize, 14),
+      fontWeight: getFontWeight(settings.totalWeight, 'semibold'),
     },
   };
 }
@@ -293,10 +294,10 @@ function lookButtonStyles(settings: LookSettings, ctx: AppStyleContext) {
   const label = parseColor(settings.addAllTextColor, ctx);
   const radius = Number.parseFloat(tokenOf(ctx, '--selwise-radius', '8')) || 0;
   const variant = settings.addAllVariant;
-  const size = BUTTON_SIZE[settings.addAllSize] ?? BUTTON_SIZE['md']!;
+  const size = ownValue(BUTTON_SIZE, settings.addAllSize, BUTTON_SIZE['md']!);
   return {
     box: {
-      alignSelf: ALIGN[settings.addAllAlign] ?? 'flex-start',
+      alignSelf: ownValue(ALIGN, settings.addAllAlign, 'flex-start'),
       alignItems: 'center',
       justifyContent: 'center',
       paddingVertical: size.paddingVertical,

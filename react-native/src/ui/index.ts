@@ -77,6 +77,8 @@ export { SearchResultItem, formatSearchPrice, type SearchCartState, type SearchR
 export type { RenderSuggestionInfo, SuggestionValue } from './search-suggestions-view.js';
 export { searchTheme, type SearchTheme } from './search-styles.js';
 export { SelwiseEnrichment, type SelwiseEnrichmentProps } from './SelwiseEnrichment.js';
+export { SelwiseSizeAdvisor, type SelwiseSizeAdvisorProps } from './SelwiseSizeAdvisor.js';
+export { SelwiseFinder, useSelwiseFinders, type SelwiseFinderProps } from './SelwiseFinder.js';
 export { classifyLink, useNavigate, type NavigationRequest } from './host-hooks.js';
 
 // The individual renderers, for an app that wants one surface type in its own

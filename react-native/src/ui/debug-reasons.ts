@@ -29,6 +29,8 @@ export const DEBUG_REASON_TEXT: Record<AppExplainReason, string> = {
   below_min_count: 'The counter is under its threshold, so it says nothing.',
   count_unavailable: 'The counter number could not be read.',
   product_unresolved: 'The counter has no product: the screen named none and the counter names none.',
+  pool_exhausted: "Every prize of this game is out of stock: it was played and awarded nothing. Fill a coupon pool.",
+  platform: "A share-basket button needs the basket's lines: pass `shareCart` to <SelwiseSurfaces> (its `getLines` and `baseUrl`), or it is not drawn.",
   trigger_armed: 'Waiting for its trigger (a delay, an event, leaving the app). It will show.',
   unknown_slot: "No live rule of this channel is placed in this slot name; check the rule's placement key.",
   no_webview: "The app passed no WebView to <SelwiseProvider host>, so a merchant's own markup cannot be drawn.",

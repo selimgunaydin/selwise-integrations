@@ -25,6 +25,12 @@ export const RENDERED_SURFACE_TYPES: ReadonlySet<string> = new Set([
   'custom',
   'slide_in',
   'exit_intent_popup',
+  // The three games, drawn by `ui/surfaces/games.ts`.
+  'spin_wheel',
+  'scratch_card',
+  'gift_box',
+  // The share-basket button, drawn in a point by `ui/surfaces/share-cart.ts`.
+  'share_cart',
   'popup',
   'modal',
 ]);

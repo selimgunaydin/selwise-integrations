@@ -51,6 +51,19 @@ export interface Product {
   isNew: boolean;
   isBestseller: boolean;
   createdAt: string;
+  /**
+   * Days from order to dispatch, as the feed states them (`ship_days`). Absent on the few
+   * products whose feed row says nothing: "unknown" is not "same day", and the feed leaves
+   * the element out rather than write a 0.
+   */
+  shipDays?: number;
+  /**
+   * The lowest price of the 30 days before the discount started, as the feed states it
+   * (`lowest_price_30d`). Present only on SOME discounted products: the others leave the
+   * figure to whoever keeps the price history. Dropped when the control panel moves a price,
+   * because the store no longer vouches for it.
+   */
+  lowestPrice30d?: number;
 }
 
 export interface Subcategory {
@@ -144,6 +157,35 @@ function buildSizes(scale: keyof typeof SIZE_SCALES, r: () => number, mode: 'nor
   });
 }
 
+/**
+ * Dispatch time per colour row. Its own seeded stream (`code:ship`) so that adding it did not
+ * move a single existing roll: same code, same price, same stock as before. About 8% leave the
+ * same day, 40% next day (the channel's "fast delivery" threshold), the rest take two to four
+ * days, and one row in ten states nothing.
+ */
+function shipDaysOf(code: string): number | undefined {
+  const roll = rng(`${code}:ship`)();
+  if (roll < 0.08) return 0;
+  if (roll < 0.48) return 1;
+  if (roll < 0.66) return 2;
+  if (roll < 0.8) return 3;
+  if (roll < 0.9) return 4;
+  return undefined;
+}
+
+/**
+ * The feed's own "lowest price of the last 30 days" for a discounted row: a little under the
+ * list price (the shop ran it cheaper once, before the discount), never under the sale price.
+ * Only a third of the discounted groups state it; the rest are left to the price history.
+ */
+function lowestPrice30dOf(groupCode: string, listPrice: number, price: number): number | undefined {
+  if (price >= listPrice) return undefined;
+  const r = rng(`${groupCode}:lowest30`);
+  if (r() >= 0.34) return undefined;
+  const lowest = retailRound(listPrice * (0.9 + r() * 0.07));
+  return Math.min(listPrice, Math.max(price, lowest));
+}
+
 function expand() {
   const products: Product[] = [];
   const categories: Category[] = [];
@@ -211,6 +253,8 @@ function expand() {
             isNew: isNewGroup,
             isBestseller,
             createdAt: created.toISOString(),
+            shipDays: shipDaysOf(code),
+            lowestPrice30d: lowestPrice30dOf(groupCode, listPrice, price),
           });
         });
       }

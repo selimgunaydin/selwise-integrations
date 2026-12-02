@@ -1,8 +1,14 @@
 import { createElement as h, useEffect, useState, type ReactElement } from 'react';
 import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
+import { getFontWeight } from '../../vendor/font-weight.js';
+import { ownValue } from '../../vendor/own-value.js';
 import { shopperString } from '../../vendor/shopper-strings.js';
 import { parseColor, type AppStyleContext, type NativeStyle } from '../../vendor/app-style.js';
 import {
+  confirmedLineChoices,
+  initialLineSelections,
+  lineIsSoldOut,
+  pendingLineKeys,
   resolveInitialVariant,
   variantLabel,
   variantModalPriceFor,
@@ -49,7 +55,6 @@ const CHIP_SIZE: Record<string, { minWidth: number; paddingVertical: number; pad
   md: { minWidth: 34, paddingVertical: 5, paddingHorizontal: 8, fontSize: 12 },
   lg: { minWidth: 42, paddingVertical: 8, paddingHorizontal: 12, fontSize: 13 },
 };
-const CHIP_WEIGHT: Record<string, string> = { normal: '400', medium: '500', bold: '700' };
 const CHIP_BORDER: Record<string, number> = { none: 0, thin: 1, thick: 2 };
 const CHIP_GAP: Record<string, number> = { tight: 4, normal: 6, loose: 10 };
 
@@ -112,22 +117,20 @@ export function sheetModel(
   const border = token(ctx, '--selwise-border', '#d4d4d4');
   const brandRadius = Number.parseFloat(token(ctx, '--selwise-radius', '0')) || 0;
 
-  const shape = str(w['shape']);
-  const radius = shape ? (RADIUS[shape] ?? brandRadius) : brandRadius;
+  const radius = ownValue(RADIUS, w['shape'], brandRadius);
   const textColor = colorOf(w['textColor'], ctx) ?? text;
-  const imageKey = str(w['image']) && w['image'] !== 'none' ? (w['image'] as string) : null;
   const side = w['layout'] === 'side';
   const placement = w['placement'] === 'center' ? 'center' : 'sheet';
-  const chipSize = CHIP_SIZE[str(c['size']) ?? 'md'] ?? CHIP_SIZE['md']!;
+  const chipSize = ownValue(CHIP_SIZE, c['size'], CHIP_SIZE['md']!);
   const layout = c['layout'] === 'fill' || c['layout'] === 'scroll' ? c['layout'] : 'wrap';
   const selectedBackground = colorOf(c['selectedBackground'], ctx) ?? brand;
 
   return {
     placement,
-    overlay: OVERLAY[str(w['overlay']) ?? 'medium'] ?? OVERLAY['medium']!,
+    overlay: ownValue(OVERLAY, w['overlay'], OVERLAY['medium']!),
     box: {
       width: '100%',
-      maxWidth: WIDTH[str(w['width']) ?? 'md'] ?? WIDTH['md'],
+      maxWidth: ownValue(WIDTH, w['width'], WIDTH['md']!),
       backgroundColor: colorOf(w['background'], ctx) ?? surface,
       borderRadius: radius,
       ...(placement === 'sheet' ? { borderBottomLeftRadius: 0, borderBottomRightRadius: 0, maxWidth: '100%' } : {}),
@@ -135,7 +138,7 @@ export function sheetModel(
       paddingHorizontal: 24,
       paddingBottom: 24,
     },
-    imageSize: w['image'] === 'none' ? null : imageKey ? (side ? (SIDE_IMAGE[imageKey] ?? 88) : (IMAGE[imageKey] ?? 132)) : side ? 88 : 132,
+    imageSize: w['image'] === 'none' ? null : side ? ownValue(SIDE_IMAGE, w['image'], 88) : ownValue(IMAGE, w['image'], 132),
     imageFit: w['imageFit'] === 'cover' ? 'cover' : 'contain',
     side,
     align: w['align'] === 'start' ? 'start' : 'center',
@@ -148,8 +151,8 @@ export function sheetModel(
     textColor,
     chip: {
       ...chipSize,
-      borderRadius: CHIP_RADIUS[str(c['shape']) ?? 'rounded'] ?? 4,
-      borderWidth: CHIP_BORDER[str(c['border']) ?? 'thin'] ?? 1,
+      borderRadius: ownValue(CHIP_RADIUS, c['shape'], 4),
+      borderWidth: ownValue(CHIP_BORDER, c['border'], 1),
       borderColor: colorOf(c['borderColor'], ctx) ?? border,
       backgroundColor: colorOf(c['background'], ctx) ?? 'transparent',
       alignItems: 'center',
@@ -160,7 +163,7 @@ export function sheetModel(
       borderColor: selectedBackground,
       color: colorOf(c['selectedTextColor'], ctx) ?? brandText,
     },
-    chipText: { color: colorOf(c['textColor'], ctx) ?? textColor, fontWeight: CHIP_WEIGHT[str(c['weight']) ?? 'medium'] ?? '500' },
+    chipText: { color: colorOf(c['textColor'], ctx) ?? textColor, fontWeight: getFontWeight(c['weight'], 'medium') },
     row: {
       flexDirection: 'row',
       flexWrap: layout === 'scroll' ? 'nowrap' : 'wrap',
@@ -170,7 +173,7 @@ export function sheetModel(
           : c['align'] === 'end'
             ? 'flex-end'
             : 'center',
-      gap: CHIP_GAP[str(c['gap']) ?? 'normal'] ?? 6,
+      gap: ownValue(CHIP_GAP, c['gap'], 6),
     },
     layout,
     soldOut: c['soldOut'] === 'fade' || c['soldOut'] === 'hide' ? c['soldOut'] : 'strike',
@@ -194,6 +197,44 @@ export interface SheetRequest {
   confirmLabel: string;
   /** Resolves the chosen option's code, or null when the shopper closed the sheet. */
   resolve(code: string | null): void;
+}
+
+/**
+ * One option's chip — the sheet of one product and the sheet of several draw
+ * the same button, so a size reads and behaves the same in both.
+ */
+function chipView(model: SheetModel, variant: CardVariant, on: boolean, language: string, onPress: () => void): ReactElement {
+  const soldOut = variant.inStock === false;
+  const label = variantLabel(variant);
+  return h(
+    Pressable,
+    {
+      key: variant.variantCode,
+      accessibilityRole: 'radio',
+      accessibilityLabel: soldOut ? `${label} (${shopperString('cart.soldOut', language)})` : label,
+      accessibilityState: { selected: on, disabled: soldOut },
+      disabled: soldOut,
+      onPress,
+      style: {
+        ...model.chip,
+        ...(on ? { backgroundColor: model.chipSelected.backgroundColor, borderColor: model.chipSelected.borderColor } : {}),
+        ...(model.layout === 'fill' ? { flex: 1 } : {}),
+        ...(soldOut ? { opacity: 0.4 } : {}),
+      },
+    },
+    h(
+      Text,
+      {
+        style: asText({
+          fontSize: model.chip.fontSize,
+          fontWeight: model.chipText.fontWeight,
+          color: on ? model.chipSelected.color : model.chipText.color,
+          textDecorationLine: soldOut && model.soldOut === 'strike' ? 'line-through' : 'none',
+        }),
+      },
+      label
+    )
+  );
 }
 
 export interface VariantSheetProps {
@@ -225,44 +266,12 @@ export function VariantSheet(props: VariantSheetProps): ReactElement | null {
   const visible = variants.filter((variant) => !(model.soldOut === 'hide' && variant.inStock === false));
   const start = model.align === 'start';
 
-  const chip = (variant: CardVariant) => {
-    const soldOut = variant.inStock === false;
-    const on = selected === variant.variantCode;
-    const label = variantLabel(variant);
-    return h(
-      Pressable,
-      {
-        key: variant.variantCode,
-        accessibilityRole: 'radio',
-        accessibilityLabel: soldOut ? `${label} (${shopperString('cart.soldOut', language)})` : label,
-        accessibilityState: { selected: on, disabled: soldOut },
-        disabled: soldOut,
-        onPress: () => {
-          setSelected(variant.variantCode);
-          // "Add as soon as an option is chosen": the sheet draws no button.
-          if (model.addOnSelect) request.resolve(variant.variantCode);
-        },
-        style: {
-          ...model.chip,
-          ...(on ? { backgroundColor: model.chipSelected.backgroundColor, borderColor: model.chipSelected.borderColor } : {}),
-          ...(model.layout === 'fill' ? { flex: 1 } : {}),
-          ...(soldOut ? { opacity: 0.4 } : {}),
-        },
-      },
-      h(
-        Text,
-        {
-          style: asText({
-            fontSize: model.chip.fontSize,
-            fontWeight: model.chipText.fontWeight,
-            color: on ? model.chipSelected.color : model.chipText.color,
-            textDecorationLine: soldOut && model.soldOut === 'strike' ? 'line-through' : 'none',
-          }),
-        },
-        label
-      )
-    );
-  };
+  const chip = (variant: CardVariant) =>
+    chipView(model, variant, selected === variant.variantCode, language, () => {
+      setSelected(variant.variantCode);
+      // "Add as soon as an option is chosen": the sheet draws no button.
+      if (model.addOnSelect) request.resolve(variant.variantCode);
+    });
 
   const money = (amount: unknown) => formatMoney(amount, props.currency || product.currency, props.locale);
   const priceLine =
@@ -338,6 +347,134 @@ export function VariantSheet(props: VariantSheetProps): ReactElement | null {
       View,
       { style: { flex: 1, justifyContent: model.placement === 'sheet' ? 'flex-end' : 'center', alignItems: 'center', padding: model.placement === 'sheet' ? 0 : 16 } },
       // A press on the dimmed page closes; one inside the box does not.
+      h(Pressable, { accessibilityLabel: shopperString('cart.close', language), onPress: close, style: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: model.overlay } }),
+      sheet
+    )
+  );
+}
+
+// ───────────────────── one sheet, several products ─────────────────────
+
+/** One row of the sheet that asks the sizes of several products at once. */
+export interface LinesSheetLine {
+  key: string;
+  product: SelwiseProduct;
+  variants: CardVariant[];
+}
+
+export interface LinesSheetRequest {
+  lines: LinesSheetLine[];
+  /** Resolves `{ key: variantCode }` for every confirmed line (a sold-out one is never in it), or null when the shopper closed the sheet. */
+  resolve(selection: Record<string, string> | null): void;
+}
+
+export interface VariantLinesSheetProps extends Omit<VariantSheetProps, 'request'> {
+  request: LinesSheetRequest | null;
+}
+
+/**
+ * The window of rows (`renderMultiVariantModal`) as a native sheet: one row per
+ * product — picture, name, price following the chosen option, the same chips
+ * `VariantSheet` draws — and ONE button that stays disabled until every
+ * buyable row has an option. A row with a single buyable option arrives chosen
+ * (`initialLineSelections`, the storefront's own rule); a product nothing of
+ * which is buyable keeps its row, says so and is left out of the answer.
+ * Shop the Look's "add all" asks through it; a shared basket's lines will.
+ */
+export function VariantLinesSheet(props: VariantLinesSheetProps): ReactElement | null {
+  const { request, ctx, language } = props;
+  const [selections, setSelections] = useState<Record<string, string | null>>({});
+  useEffect(() => {
+    setSelections(request ? { ...initialLineSelections(request.lines.map((line) => ({ key: line.key, variants: line.variants, inStock: line.product.inStock }))) } : {});
+  }, [request]);
+
+  if (!request) return null;
+  const model = sheetModel(props.window, props.chooser, ctx, {
+    prompt: shopperString('cart.chooseOption', language),
+    confirm: shopperString('look.addAll', language),
+  });
+  const asLines = request.lines.map((line) => ({ key: line.key, variants: line.variants, inStock: line.product.inStock }));
+  const pending = pendingLineKeys(asLines, selections);
+  const ready = pending.length === 0 && confirmedLineChoices(asLines, selections).length > 0;
+  const close = () => request.resolve(null);
+  const money = (product: SelwiseProduct, amount: unknown) => formatMoney(amount, props.currency || product.currency, props.locale);
+
+  const rows = request.lines.map((line, index) => {
+    const soldOut = lineIsSoldOut(asLines[index]!);
+    const chosen = line.variants.find((variant) => variant.variantCode === selections[line.key]) ?? null;
+    const price = variantModalPriceFor({ price: line.product.price, originalPrice: line.product.originalPrice, currency: props.currency || line.product.currency }, chosen);
+    return h(
+      View,
+      {
+        key: line.key,
+        testID: `selwise-variant-line-${line.key}`,
+        style: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingBottom: 14, marginBottom: 14, borderBottomWidth: index === request.lines.length - 1 ? 0 : 1, borderBottomColor: 'rgba(127,127,127,.25)', opacity: soldOut ? 0.6 : 1 },
+      },
+      line.product.imageUrl
+        ? h(SelwiseImage, { uri: line.product.imageUrl, style: { width: 64, height: 64 }, resizeMode: model.imageFit, accessibilityLabel: line.product.title })
+        : null,
+      h(
+        View,
+        { style: { flex: 1, minWidth: 0 } },
+        line.product.title ? h(Text, { style: { fontSize: 13, fontWeight: '600', color: model.textColor } }, line.product.title) : null,
+        typeof price.price === 'number'
+          ? h(Text, { style: { fontSize: 12, color: model.textColor, opacity: 0.8, marginBottom: 6 } }, money(line.product, price.price))
+          : null,
+        soldOut
+          ? h(Text, { style: { fontSize: 12, color: model.textColor, opacity: 0.8 } }, shopperString('cart.soldOut', language))
+          : h(
+              View,
+              { style: asView({ ...model.row, justifyContent: 'flex-start' }), accessibilityRole: 'radiogroup' },
+              ...line.variants
+                .filter((variant) => !(model.soldOut === 'hide' && variant.inStock === false))
+                .map((variant) =>
+                  chipView(model, variant, selections[line.key] === variant.variantCode, language, () =>
+                    setSelections((current) => ({ ...current, [line.key]: variant.variantCode }))
+                  )
+                )
+            )
+      )
+    );
+  });
+
+  const sheet = h(
+    View,
+    { style: { ...model.box, maxHeight: '90%' }, testID: 'selwise-variant-lines-sheet' },
+    h(
+      Pressable,
+      { accessibilityRole: 'button', accessibilityLabel: shopperString('cart.close', language), onPress: close, hitSlop: 8, style: { position: 'absolute', top: 10, right: 10, width: 36, height: 36, alignItems: 'center', justifyContent: 'center' } },
+      h(Text, { style: { fontSize: 20, color: model.textColor } }, '×')
+    ),
+    h(Text, { style: { fontSize: 15, fontWeight: '600', color: model.textColor, marginBottom: 14, marginRight: 32 } }, shopperString('cart.chooseSizes', language)),
+    h(ScrollView, { style: { flexGrow: 0 } }, ...rows),
+    h(
+      Text,
+      { accessibilityLiveRegion: 'polite', style: { fontSize: 12, color: model.textColor, minHeight: 18, marginBottom: 8 } },
+      pending.length > 0 ? shopperString('addAll.needsSize', language, { count: pending.length }) : ''
+    ),
+    h(
+      Pressable,
+      {
+        accessibilityRole: 'button',
+        accessibilityState: { disabled: !ready },
+        disabled: !ready,
+        onPress: () => {
+          const chosen: Record<string, string> = {};
+          for (const entry of confirmedLineChoices(asLines, selections)) chosen[entry.key] = entry.variantCode;
+          request.resolve(chosen);
+        },
+        style: { ...model.button, alignSelf: 'stretch', ...(ready ? {} : { opacity: 0.45 }) },
+      },
+      h(Text, { style: { fontSize: 13, fontWeight: '600', color: model.buttonText.color } }, shopperString('look.addAll', language))
+    )
+  );
+
+  return h(
+    Modal,
+    { visible: true, transparent: true, animationType: model.placement === 'sheet' ? 'slide' : 'fade', onRequestClose: close },
+    h(
+      View,
+      { style: { flex: 1, justifyContent: model.placement === 'sheet' ? 'flex-end' : 'center', alignItems: 'center', padding: model.placement === 'sheet' ? 0 : 16 } },
       h(Pressable, { accessibilityLabel: shopperString('cart.close', language), onPress: close, style: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: model.overlay } }),
       sheet
     )

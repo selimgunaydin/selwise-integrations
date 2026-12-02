@@ -13,6 +13,9 @@
 
 import { readControlGroupConfig, type ControlGroupConfig } from '../vendor/control-group.js';
 import { consentDecisionRequired } from '../vendor/consent-categories.js';
+import { normalizeDeliveryCalendar, type DeliveryCalendar } from '../vendor/delivery.js';
+import { readConfigSizeAdvisor, type ConfigSizeAdvisor } from '../vendor/size-advisor.js';
+import { readFinders, type AppFinder } from './finder.js';
 import { asRecord } from './records.js';
 
 export interface RemoteTrackingConfig {
@@ -50,6 +53,12 @@ export interface RemoteConfig {
    * at all: a number with a guessed currency is a wrong number.
    */
   currency?: string;
+  /**
+   * The channel's delivery calendar (`/config` `channel.delivery`), through its one reader:
+   * what `{delivery.*}` and a `channel_calendar` countdown read. Absent when the channel
+   * states none, and then those say nothing — a promise with no calendar is a guess.
+   */
+  delivery?: DeliveryCalendar;
   /** True when this channel reads another channel's catalogue. */
   sharedCatalog: boolean;
   /**
@@ -61,6 +70,14 @@ export interface RemoteConfig {
   locale?: { defaultLocale: string; locales: string[]; resolved: string };
   searchEnabled: boolean;
   searchTestMode: boolean;
+  /**
+   * `/config` `sizeAdvisor`: whether the channel switched the advisor on and has a chart (`enabled`), how its
+   * button and window look (`look`, the same fields the storefront paints) and the words it says (`texts`,
+   * already in the shopper's language). The selector, position and cart script are the web's.
+   */
+  sizeAdvisor: ConfigSizeAdvisor;
+  /** The channel's live product finders and where each is offered (`/config` `finders`), for `<SelwiseFinder>`. */
+  finders: AppFinder[];
   /** The site brand theme's resolved custom properties. */
   theme: Record<string, string>;
   /** True when the merchant configured product enrichment on this channel. */
@@ -181,6 +198,8 @@ export function normalizeRemoteConfig(config: Record<string, unknown> | null | u
       ? channel.currency.trim().toUpperCase()
       : undefined;
 
+  const delivery = normalizeDeliveryCalendar(channel.delivery);
+
   // The payload names tokens WITHOUT the leading `--` (`selwise-brand`), and
   // the browser widget adds it when writing them onto the root
   // (`apps/client/src/core/theme.ts`). Consumers resolve `var(--selwise-brand,
@@ -209,10 +228,13 @@ export function normalizeRemoteConfig(config: Record<string, unknown> | null | u
     ...(country ? { country } : {}),
     ...(channelType ? { channelType } : {}),
     ...(currency ? { currency } : {}),
+    ...(delivery ? { delivery } : {}),
     sharedCatalog: channel.sharedCatalog === true,
     ...readLocale(payload.locale),
     searchEnabled: asRecord(payload.search).enabled === true || search.enabled === true,
     searchTestMode: search.isTestMode === true,
+    sizeAdvisor: readConfigSizeAdvisor(payload.sizeAdvisor),
+    finders: readFinders(payload.finders),
     theme: themeTokens,
     hasEnrichment: enrichmentSlots.length > 0 || enrichment.enabled === true,
     enrichmentVersion,

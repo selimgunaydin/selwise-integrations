@@ -22,6 +22,7 @@ import type {
   SelwiseSafeAreaInsets,
 } from '../react/host.js';
 import { mapHostFont } from './host-font.js';
+import { useCouponScope, withCouponCode } from './coupon-box.js';
 import { getThemeTokens, setThemeTokens } from './styles.js';
 
 /**
@@ -181,8 +182,11 @@ function MappedText(props: TextProps & { fontStack?: string }): ReactElement {
  * `theme` event. The host is stable for the life of the provider, so one
  * instance keeps the same component (and the same hooks) for its life.
  */
-export function SelwiseText(props: TextProps & { fontStack?: string }): ReactElement {
+export function SelwiseText(rawProps: TextProps & { fontStack?: string }): ReactElement {
   const host = useSelwiseHost();
+  // A campaign's code, drawn as the merchant's box wherever the words say it (`coupon-box.ts`).
+  const scope = useCouponScope();
+  const props = scope ? { ...rawProps, children: withCouponCode(rawProps.children, scope) } : rawProps;
   if (host.fontFamily) return h(MappedText, props);
   const { fontStack: _fontStack, ...textProps } = props;
   return h(Text, textProps);

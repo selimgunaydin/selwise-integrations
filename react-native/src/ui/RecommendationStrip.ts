@@ -37,6 +37,7 @@ import { createVisibilityGate } from './strip-visibility.js';
 import { appLanguage } from './strings.js';
 import { slotOfWidget } from './slots.js';
 import { Grid, List, Look, RoleTabs, Slider, type ViewBase } from './StripViews.js';
+import { ShopLookBoards } from './ShopLookView.js';
 import { DefaultCard } from './card/DefaultCard.js';
 import { VariantSheet } from './card/VariantSheet.js';
 import type { AddAllOutcome } from './card/card-cart.js';
@@ -500,6 +501,32 @@ export function RecommendationStrip(props: RecommendationStripProps): ReactEleme
         addOne,
         onAddAll,
       });
+      break;
+    case 'shop_look':
+      // On any other strategy (or an answer with no boards) there is nothing to draw on: the plain grid, never an empty view.
+      body =
+        settings['strategy'] === 'shop_the_look' && strip.shopLook
+          ? h(ShopLookBoards, {
+              view: strip.shopLook,
+              products: strip.products,
+              width,
+              gap,
+              renderCard,
+              onShown,
+              onOpen: (board, hotspot, product, index) =>
+                client.strips.trackClick(widgetId, product.itemCode, index, { boardId: board.id, hotspotId: hotspot.id }),
+              addOne,
+              onAddAll: (outcome, boardId) => client.strips.trackAddAll(widgetId, { ...outcome, boardId }),
+              selection,
+              window: env?.tree.variantModal ?? null,
+              chooser: env?.tree.variantChooser ?? null,
+              currency,
+              locale,
+              language,
+              ctx,
+              textColor,
+            })
+          : h(Grid, base);
       break;
     default:
       body = h(Grid, base);

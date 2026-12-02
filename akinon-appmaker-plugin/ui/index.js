@@ -47,9 +47,22 @@ function RecommendationStrips(props) {
   return h(sdk.RecommendationStrips, screenProps(props));
 }
 
+/**
+ * The surfaces overlay, with the one thing only this plugin knows filled in: the basket a `share_cart`
+ * button shares (`plugin.sharedCartLines()`, the app's own basket lines) and the address a recipient
+ * opens (the shop's own origin, a universal link). A `shareCart` the app passes wins, member by member.
+ */
+function SelwiseSurfaces(props) {
+  const base = plugin.storefrontUrl();
+  const own = props && props.shareCart;
+  const shareCart = base || own ? Object.assign({ baseUrl: base, getLines: () => plugin.sharedCartLines() }, own || {}) : undefined;
+  return h(sdk.SelwiseSurfaces, shareCart ? Object.assign({}, props, { shareCart }) : props);
+}
+
 module.exports = {
   ...sdk,
   SelwiseProvider,
+  SelwiseSurfaces,
   SelwiseSearchScreen,
   SelwiseSlot,
   RecommendationStrips,

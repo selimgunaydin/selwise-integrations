@@ -1,4 +1,5 @@
 import type { DynamicCart } from '../vendor/dynamic-content.js';
+import type { ShopLookView } from '../vendor/shop-look-settings.js';
 import type {
   RecommendationContext,
   RecommendationExperiment,
@@ -78,6 +79,8 @@ export interface RecommendationWidgetState {
    * records them against the verdict that answer was given under.
    */
   drawnWidgetId: string | null;
+  /** A `shop_the_look` strip's boards, from the last answer; null on any other strip. */
+  shopLook: ShopLookView | null;
 }
 
 export const EMPTY_RECOMMENDATION_WIDGET_STATE: RecommendationWidgetState = {
@@ -90,6 +93,7 @@ export const EMPTY_RECOMMENDATION_WIDGET_STATE: RecommendationWidgetState = {
   widget: null,
   experiment: null,
   drawnWidgetId: null,
+  shopLook: null,
 };
 
 /** What the loader needs from the SDK client — `Selwise` itself in the hook. */
@@ -172,6 +176,7 @@ export class RecommendationWidgetLoader {
           widget: result.widget ?? null,
           experiment: result.experiment ?? null,
           drawnWidgetId: result.widgetId || null,
+          shopLook: result.shopLook ?? null,
         });
         if (!followsCart) {
           this.unlisten();

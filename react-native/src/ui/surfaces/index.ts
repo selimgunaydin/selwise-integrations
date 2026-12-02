@@ -17,7 +17,7 @@ import { CustomWidget } from './CustomWidget.js';
  * The files: `parts.ts` (the button, the close, a picture, the motions),
  * `widgets.ts` (the bars, the floating button, the counters, the countdown, the
  * goal bar), `card.ts` (the popup, the slide-in and the card they share),
- * `newsletter.ts`, `CustomWidget.ts` (the merchant's own HTML).
+ * `newsletter.ts`, `games.ts` (the prize wheel, the scratch card and the gift box), `share-cart.ts` (the share-basket button), `CustomWidget.ts` (the merchant's own HTML).
  */
 
 export { CustomWidget };
@@ -33,11 +33,13 @@ export {
   TOOLTIP_MS,
 } from './widgets.js';
 export { SlideIn, SurfaceCard, SurfaceModal, type SurfaceCardProps, type SurfaceModalProps } from './card.js';
+export { Game, scratchCellAt, wheelRestAngle, type GameProps } from './games.js';
+export { ShareCart, type ShareCartProps, type ShareCartPress } from './share-cart.js';
 export {
   Newsletter,
   newsletterConsent,
-  newsletterConsentLines,
   type NewsletterConsent,
+  type NewsletterPhoneOptIn,
   type NewsletterProps,
 } from './newsletter.js';
 

@@ -1,5 +1,14 @@
 import type { SelwiseProduct } from '../../types.js';
-import { addAllSequentially, buttonAction, decideAdd, decideAddAllLine, ownBasketCode, selectionOf } from './card-cart.js';
+import {
+  ADD_ALL_MAX_QUANTITY,
+  addAllLines,
+  addAllSequentially,
+  buttonAction,
+  decideAdd,
+  decideAddAllLine,
+  ownBasketCode,
+  selectionOf,
+} from './card-cart.js';
 
 const sized = (extra?: Record<string, unknown>): SelwiseProduct =>
   ({
@@ -128,5 +137,64 @@ describe('add all', () => {
     );
     expect(order).toEqual(['Q', 'R', 'S']);
     expect(outcome).toEqual({ requested: 4, added: 1, failed: 2, needsSize: 1 });
+  });
+});
+
+describe('add all lines (an explicit option and a quantity)', () => {
+  it('adds a line in ONE call with its real quantity, in order, one after another', async () => {
+    const calls: string[] = [];
+    const outcome = await addAllLines(
+      [
+        { item: 'jacket', code: 'j-m', quantity: 3 },
+        { item: 'cap', code: 'c-1' },
+      ],
+      async (item, code, quantity) => {
+        calls.push(`${item}:${code}:${quantity}`);
+        return true;
+      }
+    );
+    expect(calls).toEqual(['jacket:j-m:3', 'cap:c-1:1']);
+    expect(outcome).toEqual({ requested: 2, added: 2, failed: 0, needsSize: 0 });
+  });
+
+  it('reports a line with no chosen size, counts a sold-out one as failed and never posts either', async () => {
+    const calls: string[] = [];
+    const outcome = await addAllLines(
+      [
+        { item: 'a', code: null },
+        { item: 'b', code: 'b-1', soldOut: true },
+        { item: 'c', code: 'c-1' },
+      ],
+      async (item) => {
+        calls.push(item);
+        return true;
+      }
+    );
+    expect(calls).toEqual(['c']);
+    expect(outcome).toEqual({ requested: 3, added: 1, failed: 1, needsSize: 1 });
+  });
+
+  it('counts a refused line as failed, carries on, and bounds (and repairs) a quantity', async () => {
+    const refused = await addAllLines(
+      [
+        { item: 'a', code: 'a-1', quantity: 3 },
+        { item: 'b', code: 'b-1' },
+      ],
+      async (item) => item === 'b'
+    );
+    expect(refused).toEqual({ requested: 2, added: 1, failed: 1, needsSize: 0 });
+    const seen: number[] = [];
+    await addAllLines(
+      [
+        { item: 'a', code: 'a-1', quantity: 500 },
+        { item: 'b', code: 'b-1', quantity: 0 },
+        { item: 'c', code: 'c-1', quantity: 2.9 },
+      ],
+      async (_item, _code, quantity) => {
+        seen.push(quantity);
+        return true;
+      }
+    );
+    expect(seen).toEqual([ADD_ALL_MAX_QUANTITY, 1, 2]);
   });
 });

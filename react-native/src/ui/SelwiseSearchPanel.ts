@@ -184,6 +184,9 @@ function SearchInput(props: {
 }): ReactElement {
   const { value, theme, unstyled } = props;
   const s = styler(unstyled);
+  const [focused, setFocused] = useState(false);
+  const field = theme.input;
+  const underlined = field.variant === 'underlined';
   return h(
     View,
     { testID: pickId('container', 'texts'), style: s({ flexDirection: 'row', alignItems: 'center', gap: 8, padding: theme.pad, paddingBottom: theme.gap }) },
@@ -196,27 +199,30 @@ function SearchInput(props: {
           flexDirection: 'row',
           alignItems: 'center',
           gap: 8,
-          height: theme.input.height,
-          paddingHorizontal: 12,
-          borderRadius: theme.input.radius,
-          borderWidth: 1,
-          borderColor: theme.colors.border,
-          backgroundColor: theme.colors.surfaceAlt,
+          height: field.height,
+          paddingHorizontal: underlined ? 2 : 12,
+          // An underline is one line and has no corners; the focused field takes the focus colour on its outline.
+          borderRadius: underlined ? 0 : field.radius,
+          ...(underlined ? { borderBottomWidth: field.borderWidth } : { borderWidth: field.borderWidth }),
+          borderColor: focused ? field.focus : field.border,
+          backgroundColor: field.background,
         }),
       },
-      theme.input.icon && !unstyled ? h(MagnifierIcon, { color: theme.colors.muted }) : null,
+      field.icon && !unstyled ? h(MagnifierIcon, { color: field.iconColor }) : null,
       h(TextInput, {
         value,
         onChangeText: props.onChangeText,
         onSubmitEditing: props.onSubmit,
         placeholder: props.placeholder,
-        placeholderTextColor: unstyled ? undefined : theme.colors.muted,
+        placeholderTextColor: unstyled ? undefined : field.placeholder,
+        onFocus: () => setFocused(true),
+        onBlur: () => setFocused(false),
         accessibilityLabel: props.placeholder,
         autoFocus: props.autoFocus,
         autoCorrect: false,
         autoCapitalize: 'none',
         returnKeyType: 'search',
-        style: s({ flex: 1, fontSize: 16, color: theme.colors.text, paddingVertical: 0 }),
+        style: s({ flex: 1, fontSize: field.fontSize, color: field.text, paddingVertical: 0 }),
       }),
       value
         ? h(
@@ -230,7 +236,7 @@ function SearchInput(props: {
       ? h(
           Pressable,
           { onPress: props.onClose, accessibilityRole: 'button', accessibilityLabel: props.closeLabel, hitSlop: 8 },
-          h(Text, { style: s({ fontSize: 15, color: theme.colors.text }) }, props.closeLabel)
+          h(Text, { style: s({ fontSize: theme.text.title, color: theme.colors.text }) }, props.closeLabel)
         )
       : null
   );
@@ -271,7 +277,7 @@ const CategoryChips = memo(function CategoryChips(props: {
   const s = styler(unstyled);
   const chip = (item: CategoryChip, key: string) => {
     const { active } = item;
-    const ink = active ? theme.colors.accentText : theme.colors.text;
+    const ink = active ? theme.chips.activeText : theme.chips.text;
     return h(
       Pressable,
       {
@@ -289,16 +295,16 @@ const CategoryChips = memo(function CategoryChips(props: {
           paddingHorizontal: 12,
           borderRadius: theme.chipRadius,
           borderWidth: 1,
-          borderColor: active ? theme.colors.accent : theme.colors.border,
-          backgroundColor: active ? theme.colors.accent : theme.colors.background,
+          borderColor: active ? theme.chips.activeBackground : theme.chips.border,
+          backgroundColor: active ? theme.chips.activeBackground : theme.chips.background,
         }),
       },
-      h(Text, { numberOfLines: 1, style: s({ fontSize: 13, color: ink }) }, item.label),
+      h(Text, { numberOfLines: 1, style: s({ fontSize: theme.text.sm, color: ink }) }, item.label),
       item.clears
-        ? h(Text, { style: s({ fontSize: 15, lineHeight: 16, color: ink }) }, '×')
+        ? h(Text, { style: s({ fontSize: theme.text.title, lineHeight: 16, color: ink }) }, '×')
         : item.count === null || (item.kind === 'all' && !active)
           ? null
-          : h(Text, { style: s({ fontSize: 11, color: active ? theme.colors.accentText : theme.colors.muted }) }, String(item.count))
+          : h(Text, { style: s({ fontSize: theme.text['2xs'], color: active ? theme.chips.activeText : theme.colors.muted }) }, String(item.count))
     );
   };
   return h(
@@ -657,7 +663,7 @@ function Ready(props: ReadyProps): ReactElement {
       h(ActivityIndicator, { accessibilityLabel: t('loading'), color: unstyled ? undefined : theme.colors.accent }),
     );
   } else if (search.error) {
-    body = centred(h(Text, { accessibilityRole: 'alert', style: s({ fontSize: 14, color: theme.colors.muted, textAlign: 'center' }) }, t('error')));
+    body = centred(h(Text, { accessibilityRole: 'alert', style: s({ fontSize: theme.text.body, color: theme.colors.muted, textAlign: 'center' }) }, t('error')));
   } else if (search.isZeroResults) {
     const empty = t('empty');
     // The category a search was narrowed to is the most common reason it found
@@ -679,12 +685,12 @@ function Ready(props: ReadyProps): ReactElement {
       h(
         View,
         { style: s({ alignItems: 'center', gap: theme.gap }) },
-        h(Text, { accessibilityRole: 'alert', style: s({ fontSize: 14, color: theme.colors.muted, textAlign: 'center' }) }, empty),
+        h(Text, { accessibilityRole: 'alert', style: s({ fontSize: theme.text.body, color: theme.colors.muted, textAlign: 'center' }) }, empty),
         search.didYouMean.length > 0
           ? h(
               View,
               { style: s({ alignItems: 'center', gap: 8 }) },
-              h(Text, { style: s({ fontSize: 13, color: theme.colors.muted }) }, t('didYouMean')),
+              h(Text, { style: s({ fontSize: theme.text.sm, color: theme.colors.muted }) }, t('didYouMean')),
               h(
                 View,
                 { style: s({ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 }) },
@@ -702,10 +708,11 @@ function Ready(props: ReadyProps): ReactElement {
                         paddingHorizontal: 12,
                         borderRadius: theme.chipRadius,
                         borderWidth: 1,
-                        borderColor: theme.colors.border,
+                        borderColor: theme.chips.border,
+                        backgroundColor: theme.chips.background,
                       }),
                     },
-                    h(Text, { style: s({ fontSize: 13, color: theme.colors.text }) }, alternative)
+                    h(Text, { style: s({ fontSize: theme.text.sm, color: theme.chips.text }) }, alternative)
                   )
                 )
               )
@@ -751,7 +758,7 @@ function Ready(props: ReadyProps): ReactElement {
           })
         : null,
       countText
-        ? h(Text, { style: s({ fontSize: 12, color: theme.colors.muted, paddingHorizontal: theme.pad, paddingBottom: theme.gap }) }, countText)
+        ? h(Text, { style: s({ fontSize: theme.text.xs, color: theme.colors.muted, paddingHorizontal: theme.pad, paddingBottom: theme.gap }) }, countText)
         : null
     );
 
@@ -772,10 +779,10 @@ function Ready(props: ReadyProps): ReactElement {
                 justifyContent: 'center',
                 paddingHorizontal: 20,
                 borderRadius: theme.radius,
-                backgroundColor: theme.colors.accent,
+                backgroundColor: theme.viewAll.background,
               }),
             },
-            h(Text, { style: s({ fontSize: 14, fontWeight: '600', color: theme.colors.accentText }) }, t('viewAll'))
+            h(Text, { style: s({ fontSize: theme.text.body, fontWeight: '600', color: theme.viewAll.text }) }, t('viewAll'))
           )
         : null
     );

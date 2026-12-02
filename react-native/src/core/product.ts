@@ -36,6 +36,12 @@ export interface ProductInput {
   price?: number | string | null;
   /** The list price before a discount; omit it when the product is not on sale. */
   originalPrice?: number | string | null;
+  /**
+   * The lowest price of the 30 days before the discount, when your store knows
+   * it; omit it otherwise. It is said (`{product.lowestPrice30d}`) only while
+   * the product is on sale.
+   */
+  lowestPrice30d?: number | string | null;
   /** Units in stock; omit it when the app does not know. Zero says nothing. */
   stock?: number | string | null;
   /** ISO 4217; the channel's currency stands in without one. */

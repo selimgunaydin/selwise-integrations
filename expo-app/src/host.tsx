@@ -31,12 +31,18 @@ const NO_INSETS = { top: 0, bottom: 0, left: 0, right: 0 };
 
 export function ArdisaSelwiseProvider({ children }: { children: ReactNode }) {
   const { add } = useStore();
-  const { openLink } = useNavigation();
+  const { openLink, product: screenProduct } = useNavigation();
 
   const host = useMemo<SelwiseHost>(
     () => ({
       navigate: (target) => openLink(target.url),
-      addToCart: ({ product, quantity }) => {
+      addToCart: ({ product, quantity, source }) => {
+        // "Find my size" names the size's own basket code, not a product: it is asked from the product screen,
+        // so the line is that screen's product. (This demo's basket is per product, so the size is not kept.)
+        if (!product && source === 'size_advisor' && screenProduct) {
+          add(screenProduct, quantity, { report: false });
+          return { success: true };
+        }
         if (!product) return { success: false };
         // The strip or the search panel reports the add itself, with what asked
         // for it — reporting it here too would count one tap twice.
@@ -53,7 +59,7 @@ export function ArdisaSelwiseProvider({ children }: { children: ReactNode }) {
       isWishlisted: (code) => favourites.has(code),
       subscribeWishlist: favourites.subscribe,
     }),
-    [add, openLink],
+    [add, openLink, screenProduct],
   );
 
   return (

@@ -5,6 +5,8 @@
  * Node — the same split as `styles.ts` and `triggers.ts`.
  */
 
+import { countdownUnitsToDraw } from '../vendor/dynamic-content.js';
+
 /** What reads a countdown's content: a fixed end date, or a daily cutoff. */
 export type CountdownContent = Record<string, unknown>;
 
@@ -43,18 +45,20 @@ export function countdownTargetOf(
   }
 }
 
-/** The four units a countdown draws, zero-padded: `{ days: '03', hours: '02', minutes: '05', seconds: '09' }`. */
+/** The units a countdown draws, zero-padded: `{ days: '03', hours: '02', minutes: '05', seconds: '09' }`. */
 export interface CountdownUnits {
   days: string;
   hours: string;
   minutes: string;
   seconds: string;
+  /** The units to draw for the time left (`countdownUnitsToDraw`): no days box under a day. */
+  drawn: ReadonlyArray<'days' | 'hours' | 'minutes' | 'seconds'>;
 }
 
 /**
- * The countdown as the web draws it: always the four units (days, hours,
- * minutes, seconds) each with its label beneath, so `00` days is shown as
- * `00`. Null once the deadline has passed — a finished countdown is not a
+ * The countdown as the web draws it: the units (days only while a whole day or
+ * more is left, then hours, minutes, seconds) each with its label beneath.
+ * Null once the deadline has passed — a finished countdown is not a
  * surface (`shouldRender` agrees), never `00:00:00:00` forever.
  */
 export function countdownUnits(target: number | string | null | undefined, now?: number): CountdownUnits | null {
@@ -70,6 +74,7 @@ export function countdownUnits(target: number | string | null | undefined, now?:
     hours: pad(Math.floor((totalSeconds % 86400) / 3600)),
     minutes: pad(Math.floor((totalSeconds % 3600) / 60)),
     seconds: pad(totalSeconds % 60),
+    drawn: countdownUnitsToDraw(ms),
   };
 }
 

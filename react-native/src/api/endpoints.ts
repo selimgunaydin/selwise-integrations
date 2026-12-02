@@ -1,6 +1,9 @@
+import { readShopLookView } from '../vendor/shop-look-settings.js';
 import { EXPERIMENT_CLIENT_CAPABILITIES, type ExperimentAssignment } from '../core/eligibility.js';
 import { CONFIG_PROTOCOL_CURRENT } from '../vendor/dynamic-content.js';
 import { ENRICHMENT_CLIENT_CAPABILITIES } from '../vendor/enrichment-conflicts.js';
+import type { PublicSizeChartResponse } from '../vendor/size-chart.js';
+import type { FinderStepRequest, FinderStepResponse } from '../vendor/finder-session.js';
 import type { HttpClient } from '../transport/http.js';
 import type {
   OrderInput,
@@ -22,6 +25,7 @@ import type {
  *               /search, /search-config, /search/suggestions, /orders,
  *               /experiments/assign, /experiments/track,
  *               /recommendations/track/* (an app channel's write carries its key)
+ *               /shared-carts, /shared-carts/:key
  *   ungated   → /events/batch, /presence
  *
  * An app never calls `/search/log`, `/search/click` or `/search/zero-results`:
@@ -137,6 +141,31 @@ export class Endpoints {
   }
 
   /**
+   * The size chart that serves a product, with the product's cut and its sizes (each with the code
+   * the basket takes): one answer for every shopper, no measurement in it. `chart: null` when no chart
+   * serves the product — the app draws no button. Gated like the other public reads.
+   */
+  getSizeChart(code: string, signal?: AbortSignal): Promise<PublicSizeChartResponse> {
+    return this.http.request({ path: '/size-chart', query: { code }, signal });
+  }
+
+  /**
+   * One step of a product finder (`FinderStepRequest`: start, open, answer, skip, back, show, …). The server
+   * keeps the session; `sessionId` names it and nothing else — it is in the body, never a header, and names no
+   * visitor. A POST because it writes the session, and `localized` so the merchant's question text arrives in
+   * the app's language. Gated like the other public reads. An ended session is HTTP 410.
+   */
+  finderStep(finderId: string, request: FinderStepRequest, sessionId: string | null, signal?: AbortSignal): Promise<FinderStepResponse> {
+    return this.http.request({
+      path: `/finders/${encodeURIComponent(finderId)}/step`,
+      method: 'POST',
+      body: sessionId ? { ...request, sessionId } : request,
+      localized: true,
+      signal,
+    });
+  }
+
+  /**
    * Recommendation widgets configured for this site.
    *
    * `pageUrl` drives page targeting. A native app has no URL, so pass a stable
@@ -182,6 +211,7 @@ export class Endpoints {
       products?: SelwiseProduct[];
       productCard?: Record<string, unknown> | null;
       meta?: Record<string, unknown> | null;
+      shopLook?: unknown;
       liveCartRequired?: unknown;
       error?: string;
     }>({
@@ -199,6 +229,8 @@ export class Endpoints {
       products: response?.products ?? [],
       productCard: response?.productCard ?? null,
       meta: response?.meta ?? null,
+      // Boards only for a strip that has them; the same tolerant reader the widget uses.
+      ...(response?.shopLook ? { shopLook: readShopLookView(response.shopLook) } : {}),
       // Only when the API said so: an older API does not, and "unknown" must
       // not read as "this strip ignores the cart".
       ...(typeof response?.liveCartRequired === 'boolean'
@@ -311,6 +343,45 @@ export class Endpoints {
   }
 
   /**
+   * Take the code a campaign says (`{coupon.code}`), as its surface is shown. The body names the
+   * CAMPAIGN and nobody else; the pool is the campaign's own, read by the server, which records no
+   * person. A 429 means too many codes were taken from the campaign lately.
+   */
+  claimCoupon(
+    payload: { campaignId: string },
+    signal?: AbortSignal
+  ): Promise<unknown> {
+    return this.http.request({ path: '/coupons/claim', method: 'POST', body: payload, signal });
+  }
+
+  /**
+   * One play of a game campaign (a prize wheel, a scratch card, a gift box). The server picks the
+   * prize and claims its code in this request; the body carries no prize and no pool.
+   */
+  playGame(
+    campaignId: string,
+    payload: {
+      consentSnapshot?: unknown;
+      visitorId?: string;
+      email?: string;
+      locale?: string;
+      sourcePath?: string;
+      /** `true` only for a ticked marketing box, with `consentText` its wording. */
+      marketingConsent?: boolean;
+      consentText?: string;
+      consentTextVersion?: string;
+    },
+    signal?: AbortSignal
+  ): Promise<unknown> {
+    return this.http.request({
+      path: `/games/${encodeURIComponent(campaignId)}/play`,
+      method: 'POST',
+      body: payload,
+      signal,
+    });
+  }
+
+  /**
    * Newsletter signup, from a newsletter widget.
    *
    * Guarded, so it carries the api key. `sourcePath` is the synthetic screen
@@ -321,9 +392,9 @@ export class Endpoints {
     payload: {
       email: string;
       fullName?: string;
-      /** With `channels: ['email', 'sms']`: the number the SMS opt-in is for. */
+      /** With `channels` naming `sms` and/or `whatsapp`: the number those opt-ins are for. */
       phone?: string;
-      channels?: Array<'email' | 'sms'>;
+      channels?: Array<'email' | 'sms' | 'whatsapp'>;
       locale?: string;
       visitorId?: string;
       siteUserId?: string;
@@ -358,6 +429,26 @@ export class Endpoints {
     signal?: AbortSignal
   ): Promise<{ success?: boolean }> {
     return this.http.request({ path: '/push-devices', method: 'POST', body, signal });
+  }
+
+  /**
+   * A shared basket's lines with the catalogue's CURRENT stock and options for
+   * them (`GET /shared-carts/:key`). Guarded; carries the app's language like
+   * every read. `status` says `found`, `expired` or `unknown`.
+   */
+  getSharedCart(key: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
+    return this.http.request({ path: `/shared-carts/${encodeURIComponent(key)}`, signal });
+  }
+
+  /**
+   * Turn a basket into a link (`POST /shared-carts`): `{ code, quantity }`
+   * lines only — nothing about the shopper is accepted. Guarded.
+   */
+  createSharedCart(
+    body: { lines: Array<{ code: string; quantity: number }>; campaignId?: string },
+    signal?: AbortSignal
+  ): Promise<{ status?: string; key?: string | null; expiresAt?: string | null }> {
+    return this.http.request({ path: '/shared-carts', method: 'POST', body, signal });
   }
 
   /** Stop notifying a phone (`POST /push-devices/revoke`). `success: false` says nothing was live. */

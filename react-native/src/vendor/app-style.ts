@@ -51,6 +51,9 @@
  *   import { toNativeStyle } from '@selwise/widget-contract/app-style'
  */
 
+import { FONT_WEIGHT_VALUES, fontWeightOf } from './font-weight.js';
+import { ownValue } from './own-value.js';
+
 /** The phases of `docs/APP_KANALI_YOL_HARITASI_2026-11-17.md` that still owe the app a drawing. */
 export type AppPendingPhase = 'faz3' | 'faz4' | 'faz5' | 'faz6' | 'faz7' | 'faz8' | 'faz9';
 
@@ -284,32 +287,31 @@ function round(value: number): number {
   return Math.round(value * 1000) / 1000;
 }
 
+const EXTRA_FONT_WEIGHTS = new Map([
+  ['thin', '100'],
+  ['extralight', '200'],
+  ['light', '300'],
+  ['regular', '400'],
+  ['demibold', '600'],
+  ['extrabold', '800'],
+  ['black', '900'],
+]);
+
 /**
  * CSS `font-weight` as what RN accepts. `'medium'` is the trap: a valid keyword,
  * what the dashboard writes, and RN throws it away — the text renders at 400 and
- * a "medium" heading comes out thin.
+ * a "medium" heading comes out thin. The app's whole vocabulary: its own names,
+ * then the storefront's (`./font-weight`).
  */
 export const FONT_WEIGHTS: Readonly<Record<string, string>> = {
-  thin: '100',
-  extralight: '200',
-  light: '300',
-  normal: '400',
-  regular: '400',
-  medium: '500',
-  semibold: '600',
-  demibold: '600',
-  bold: '700',
-  extrabold: '800',
-  black: '900',
+  ...Object.fromEntries(EXTRA_FONT_WEIGHTS),
+  ...FONT_WEIGHT_VALUES,
 };
 
 export function parseFontWeight(value: unknown): string | null {
   if (value === null || value === undefined) return null;
   const text = String(value).trim().toLowerCase();
-  if (!text) return null;
-  const named = FONT_WEIGHTS[text];
-  if (named) return named;
-  return /^[1-9]00$/.test(text) ? text : null;
+  return EXTRA_FONT_WEIGHTS.get(text) ?? fontWeightOf(text) ?? null;
 }
 
 /**
@@ -393,7 +395,7 @@ export function toNativeShadow(value: unknown, ctx?: AppStyleContext): NativeSty
   if (typeof value !== 'string') return null;
   const text = resolveTokenValue(value, ctx?.tokens).trim();
   if (!text) return null;
-  const preset = SHADOW_SCALE[text.toLowerCase()];
+  const preset = ownValue(SHADOW_SCALE, text.toLowerCase());
   if (preset) {
     return {
       shadowColor: '#000000',
@@ -668,6 +670,21 @@ const CAMPAIGN: Record<string, AppStyleSpec> = {
   buttonTextColor: spec('buttonLabel', 'buttonTextColor', 'color', { to: 'color' }),
   buttonFontSize: spec('buttonLabel', 'buttonFontSize', 'fontSize', { to: 'fontSize' }),
   buttonFontWeight: spec('buttonLabel', 'buttonFontWeight', 'fontWeight', { to: 'fontWeight' }),
+  // the share-basket button's own look (`type-styles/share_cart`): the SDK's `ShareCart` reads each
+  buttonVariant: spec('button', 'buttonVariant', 'enum', { to: 'variant', values: ['solid', 'outline', 'ghost'] }),
+  buttonBorderColor: spec('button', 'buttonBorderColor', 'color', { to: 'borderColor' }),
+  buttonBorderWidth: spec('button', 'buttonBorderWidth', 'length', { to: 'borderWidth' }),
+  buttonPaddingY: spec('button', 'buttonPaddingY', 'length', { to: 'paddingVertical' }),
+  buttonPaddingX: spec('button', 'buttonPaddingX', 'length', { to: 'paddingHorizontal' }),
+  buttonMinHeight: spec('button', 'buttonMinHeight', 'length', { to: 'minHeight' }),
+  buttonShadow: spec('button', 'buttonShadow', 'shadow'),
+  buttonHoverColor: spec('button', 'buttonHoverColor', 'color', { to: 'pressedColor' }),
+  buttonAttention: spec('button', 'buttonAttention', 'enum', { to: 'attention', values: ['none', 'pulse'] }),
+  buttonTextTransform: spec('buttonLabel', 'buttonTextTransform', 'enum', { to: 'textTransform', values: ['none', 'uppercase', 'capitalize'] }),
+  buttonLetterSpacing: spec('buttonLabel', 'buttonLetterSpacing', 'length', { to: 'letterSpacing' }),
+  helpFontSize: spec('help', 'helpFontSize', 'fontSize', { to: 'fontSize' }),
+  helpFontWeight: spec('help', 'helpFontWeight', 'fontWeight', { to: 'fontWeight' }),
+  helpPosition: spec('help', 'helpPosition', 'enum', { to: 'position', values: ['below', 'above'] }),
   // close button
   showCloseButton: spec('close', 'showCloseButton', 'flag', { to: 'visible' }),
   closeButtonColor: spec('close', 'closeButtonColor', 'color', { to: 'color' }),
@@ -729,11 +746,43 @@ const CAMPAIGN: Record<string, AppStyleSpec> = {
   inputBackgroundColor: spec('input', 'inputBackgroundColor', 'color', { to: 'backgroundColor' }),
   inputTextColor: spec('input', 'inputTextColor', 'color', { to: 'color' }),
   inputBorderColor: spec('input', 'inputBorderColor', 'color', { to: 'borderColor' }),
+  // the newsletter's consent ticks (SMS / WhatsApp)
+  consentCheckboxSize: spec('consent', 'consentCheckboxSize', 'length', { to: 'tickSize' }),
+  consentCheckboxColor: spec('consent', 'consentCheckboxColor', 'color', { to: 'tickColor' }),
+  consentFontSize: spec('consent', 'consentFontSize', 'fontSize', { to: 'fontSize' }),
+  consentTextColor: spec('consent', 'consentTextColor', 'color', { to: 'color' }),
   // the goal bar
   barTrackColor: spec('bar', 'barTrackColor', 'color', { to: 'backgroundColor' }),
   barFillColor: spec('bar', 'barFillColor', 'color', { to: 'backgroundColor' }),
   barCompleteColor: spec('bar', 'barCompleteColor', 'color', { to: 'backgroundColor' }),
   barHeight: spec('bar', 'barHeight', 'length', { to: 'height' }),
+  // the games' stage (`resolveGameLook` reads the same keys; the SDK draws what each says)
+  buttonRadius: spec('button', 'buttonRadius', 'radius'),
+  wheelSize: spec('wheel', 'wheelSize', 'length', { to: 'size' }),
+  wheelBorderWidth: spec('wheel', 'wheelBorderWidth', 'length', { to: 'borderWidth' }),
+  wheelBorderColor: spec('wheel', 'wheelBorderColor', 'color', { to: 'borderColor' }),
+  wheelPegs: spec('wheel', 'wheelPegs', 'flag', { to: 'pegs' }),
+  wheelHubColor: spec('wheel', 'wheelHubColor', 'color', { to: 'hubColor' }),
+  pointerColor: spec('wheel', 'pointerColor', 'color', { to: 'pointerColor' }),
+  pointerPosition: spec('wheel', 'pointerPosition', 'enum', { values: ['top', 'right'] }),
+  sliceTextMode: spec('wheel', 'sliceTextMode', 'enum', { values: ['auto', 'light', 'dark'] }),
+  sliceFontSize: spec('wheel', 'sliceFontSize', 'enum', { values: ['auto', '10px', '12px', '14px', '16px'] }),
+  spinDuration: spec('wheel', 'spinDuration', 'enum', { values: ['3s', '4.2s', '5.5s', '7s'] }),
+  spinTurns: spec('wheel', 'spinTurns', 'enum', { values: ['3', '5', '7', '9'] }),
+  cardHeight: spec('scratch', 'cardHeight', 'length', { to: 'height' }),
+  coverColor: spec('scratch', 'coverColor', 'color', { to: 'backgroundColor' }),
+  coverPattern: spec('scratch', 'coverPattern', 'enum', { values: ['grid', 'foil', 'dots', 'plain'] }),
+  brushSize: spec('scratch', 'brushSize', 'enum', { values: ['small', 'medium', 'large'] }),
+  revealThreshold: spec('scratch', 'revealThreshold', 'enum', { values: ['30%', '50%', '70%'] }),
+  prizeBackgroundColor: spec('scratch', 'prizeBackgroundColor', 'color', { to: 'prizeBackground' }),
+  prizeTextColor: spec('scratch', 'prizeTextColor', 'color', { to: 'prizeColor' }),
+  prizeFontSize: spec('scratch', 'prizeFontSize', 'fontSize', { to: 'prizeFontSize' }),
+  boxSize: spec('giftbox', 'boxSize', 'enum', { values: ['small', 'medium', 'large'] }),
+  boxColor: spec('giftbox', 'boxColor', 'color', { to: 'backgroundColor' }),
+  boxRibbon: spec('giftbox', 'boxRibbon', 'enum', { values: ['auto', 'gold', 'white', 'dark'] }),
+  openAnimation: spec('giftbox', 'openAnimation', 'enum', { values: ['lift', 'pop', 'burst'] }),
+  prizeBadgeColor: spec('giftbox', 'prizeBadgeColor', 'color', { to: 'backgroundColor' }),
+  prizeBadgeTextColor: spec('giftbox', 'prizeBadgeTextColor', 'color', { to: 'color' }),
 };
 
 /** The five `RECOMMENDATION_STYLE_CONFIGS` blocks, by `<section>.<field>`; the role is the section id. */
@@ -756,11 +805,15 @@ for (const section of ['titleStyles', 'subtitleStyles'] as const) {
   strip(section, 'fontWeight', 'fontWeight');
   strip(section, 'color', 'color');
   strip(section, 'textAlign', 'align');
+  strip(section, 'textTransform', 'enum', { values: ['none', 'uppercase', 'capitalize'] });
+  strip(section, 'letterSpacing', 'length');
   strip(section, 'marginBottom', 'length');
 }
 strip('containerStyles', 'backgroundColor', 'color');
 strip('containerStyles', 'padding', 'spacing', { to: 'padding' });
 strip('containerStyles', 'borderRadius', 'radius');
+strip('containerStyles', 'borderWidth', 'length');
+strip('containerStyles', 'borderColor', 'color');
 strip('containerStyles', 'maxWidth', 'length');
 strip('containerStyles', 'margin', 'spacing', { to: 'margin' });
 
@@ -856,6 +909,17 @@ export const APP_HIDDEN_STYLE_KEYS: Readonly<Record<StyleSurface, Readonly<Recor
     linkColor: 'The cookie banner is not an app surface: consent is the host\'s (`setConsent`).',
     showDeclineButton: 'The cookie banner is not an app surface: consent is the host\'s (`setConsent`).',
     showCustomizeButton: 'The cookie banner is not an app surface: consent is the host\'s (`setConsent`).',
+    typeface: 'A face is named by the host\'s own font files; the SDK draws the app\'s font (`fontFamilyMap` is the host\'s decision, per text style).',
+    contentLayout: 'Side by side is a wide window\'s arrangement; an app is a phone and always stacks.',
+    buttonFontFamily: 'A face is named by the host\'s own font files; the SDK draws the app\'s font.',
+    buttonIcon: 'The SDK draws no icons (it has no vector dependency); the label carries the meaning.',
+    buttonIconPosition: 'The SDK draws no icons (it has no vector dependency); the label carries the meaning.',
+    buttonPlacement: 'A fixed bar is a page\'s arrangement; in an app the button sits at the point the screen mounts.',
+    channelLayout: 'An app hands the link to the system share sheet (and the host\'s own channels); it draws no row of channel buttons.',
+    channelLook: 'An app hands the link to the system share sheet (and the host\'s own channels); it draws no row of channel buttons.',
+    scrollMode: 'A bar that sticks or scrolls away is a page\'s scroll; an app screen has no document to scroll past a header.',
+    textAlign: 'The app\'s announcement bar centres its line; the alignment is a web bar\'s setting.',
+    linkArea: 'The app\'s bar is tapped as a whole or by its button as the screen decides; a web link\'s click area is not drawn.',
   },
   strip: {
     'arrowStyles.enabled': 'A phone swipes: arrows are a pointer\'s control.',
@@ -871,6 +935,8 @@ export const APP_HIDDEN_STYLE_KEYS: Readonly<Record<StyleSurface, Readonly<Recor
     'arrowStyles.hoverBackgroundColor': 'A phone swipes: arrows are a pointer\'s control, and there is no hover.',
     'arrowStyles.position': 'A phone swipes: arrows are a pointer\'s control.',
     'arrowStyles.offset': 'A phone swipes: arrows are a pointer\'s control.',
+    'titleStyles.tag': 'A native Text has no heading level: the title is the screen\'s own header.',
+    'containerStyles.shadow': 'A strip\'s frame is flat in an app: a shadow is a different property on each platform and never reads on a screen-wide strip.',
   },
   card: {
     transform: 'The presets are pointer feedback (lift, grow on hover); a touch screen has no hover to show them on.',
@@ -937,7 +1003,7 @@ function readValue(entry: AppStyleSpec, value: unknown, ctx: AppStyleContext | u
     case 'enum': {
       const text = typeof value === 'string' ? value.trim() : '';
       if (!text || (entry.values && !entry.values.includes(text))) return null;
-      return { [to]: entry.map?.[text] ?? text };
+      return { [to]: (entry.map ? ownValue(entry.map, text) : undefined) ?? text };
     }
     case 'flag': {
       if (typeof value === 'boolean') return { [to]: value };

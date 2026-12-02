@@ -1,6 +1,7 @@
 import { Selwise, SDK_VERSION } from './client.js';
 import { MemoryStorage } from './core/storage.js';
 import { SelwiseApiError } from './types.js';
+import { CONFIG_PROTOCOL_CURRENT, countdownTarget } from './vendor/dynamic-content.js';
 
 interface FetchCall {
   url: string;
@@ -1695,7 +1696,7 @@ describe('the basket, content states and the goal bar', () => {
     const config = calls.find((call) => call.url.includes('/config'))!;
     // 5: the cart and product placeholders, the product conditions and the
     // consent conditions.
-    expect(new URL(config.url).searchParams.get('p')).toBe('5');
+    expect(new URL(config.url).searchParams.get('p')).toBe(String(CONFIG_PROTOCOL_CURRENT));
   });
 
   // A scenario claim whose campaign this SDK cannot draw would be closed as
@@ -1849,6 +1850,79 @@ describe('the basket, content states and the goal bar', () => {
     expect(await client.getSurfaces('app://product', { product: { title: 'x', stock: 0 } })).toEqual([]);
   });
 
+  it('says the lowest price of the 30 days only for a discounted product whose host knows it', async () => {
+    installChannel([{ ...BAR, contentJson: { text: 'Son 30 günün en düşük fiyatı {product.lowestPrice30d}' } }]);
+    const client = await init();
+    const sale = { title: 'Ruj', price: 899, originalPrice: 1200, currency: 'TRY' };
+
+    const [surface] = await client.getSurfaces('app://product', {
+      locale: 'tr-TR',
+      product: { ...sale, lowestPrice30d: '1000.00' },
+    });
+    expect(surface?.content.text).toMatch(/^Son 30 günün en düşük fiyatı .*1\.000.*$/);
+
+    // Not known, zero, or no discount: nothing is said, never "₺0" or a brace.
+    expect(await client.getSurfaces('app://product', { product: sale })).toEqual([]);
+    expect(await client.getSurfaces('app://product', { product: { ...sale, lowestPrice30d: 0 } })).toEqual([]);
+    expect(
+      await client.getSurfaces('app://product', { product: { ...sale, originalPrice: 899, lowestPrice30d: 1000 } }),
+    ).toEqual([]);
+  });
+
+  describe('the delivery promise', () => {
+    const calendar = {
+      cutoff: '14:00',
+      timeZone: 'Europe/Istanbul',
+      workingDays: [1, 2, 3, 4, 5],
+      holidays: [],
+      earlyCutoffs: [],
+      transitMinDays: 1,
+      transitMaxDays: 3,
+      fastDeliveryMaxDays: 1,
+    };
+    const SAYING = {
+      ...BAR,
+      contentJson: { text: '{delivery.shipDay} kargoda, {delivery.countdown} kaldı · {delivery.estimate}' },
+    };
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('says the channel calendar\'s promise at the moment of the call, in the visitor\'s language', async () => {
+      installChannel([SAYING], { type: 'app', currency: 'TRY', delivery: calendar });
+      const client = await init();
+      jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval'] });
+      jest.setSystemTime(Date.UTC(2026, 10, 25, 7, 0)); // Wednesday 10:00 in Istanbul
+      const [surface] = await client.getSurfaces('app://home', { locale: 'tr-TR' });
+      expect(surface?.content.text).toBe('bugün kargoda, 4 sa 0 dk kaldı · 26–30 Kasım');
+
+      // After the cutoff on a Friday it says Monday.
+      jest.setSystemTime(Date.UTC(2026, 10, 27, 12, 0));
+      const [later] = await client.getSurfaces('app://home', { locale: 'tr-TR' });
+      expect(later?.content.text).toBe('pazartesi kargoda, 2 gün 23 sa kaldı · 1–3 Aralık');
+    });
+
+    it('is not handed over at all on a channel that states no calendar', async () => {
+      installChannel([SAYING], { type: 'app', currency: 'TRY' });
+      const client = await init();
+      expect(await client.getSurfaces('app://home', { locale: 'tr-TR' })).toEqual([]);
+      expect(client.deliveryCalendar()).toBeNull();
+      expect(client.sayingDelivery()).toBe(true);
+    });
+
+    it('hands the host the calendar through its reader, and counts the channel_calendar countdown to it', async () => {
+      installChannel([], { type: 'app', currency: 'TRY', delivery: { ...calendar, cutoff: '9:30' } });
+      const client = await init();
+      await client.getSurfaces('app://home');
+      expect(client.deliveryCalendar()).toMatchObject({ cutoff: '09:30', workingDays: [1, 2, 3, 4, 5] });
+      const at = Date.UTC(2026, 10, 25, 7, 0); // Wednesday 10:00 in Istanbul: today's 09:30 has passed
+      expect(countdownTarget({ countdownMode: 'channel_calendar' }, at, client.deliveryCalendar())).toBe(
+        Date.UTC(2026, 10, 26, 6, 30),
+      );
+    });
+  });
+
   it('falls back to the base sentence when the product is not on sale', async () => {
     installChannel([
       {
@@ -1938,7 +2012,7 @@ describe('the basket, content states and the goal bar', () => {
       const client = await init();
       await client.getSurfaces('app://home');
       const assign = calls.find((call) => call.url.includes('/experiments/assign'))!;
-      expect(new URL(assign.url).searchParams.get('p')).toBe('5');
+      expect(new URL(assign.url).searchParams.get('p')).toBe(String(CONFIG_PROTOCOL_CURRENT));
     });
   });
 

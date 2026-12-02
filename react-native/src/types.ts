@@ -8,6 +8,8 @@
  * app that draws everything itself never imports.
  */
 
+import type { ShopLookView } from './vendor/shop-look-settings.js';
+
 /** Minimal async key/value contract. `@react-native-async-storage/async-storage` satisfies it as-is. */
 export interface SelwiseStorage {
   getItem(key: string): Promise<string | null>;
@@ -173,6 +175,8 @@ export type EntityType =
   | 'user'
   /** A Selwise message link that opened the app (`trackDeepLink`), keyed by its scenario. */
   | 'messaging'
+  /** A basket shared as a link (`Selwise.shareCart`, `openSharedCart`) made from no campaign's button. */
+  | 'shared_cart'
   | 'custom';
 
 export interface TrackOptions {
@@ -196,6 +200,20 @@ export interface SelwiseProduct {
   currency: string;
   originalPrice?: number | null;
   discountRate?: number | null;
+  /**
+   * The lowest price of the 30 days before the discount, when it is known.
+   * The API sends it for a discounted product only, and omits it when the
+   * channel switched the display off; a `price` card element reading it is drawn
+   * only while the product is on sale.
+   */
+  lowestPrice30d?: number | null;
+  /**
+   * True when the product's preparation time is within the channel's fast-delivery
+   * threshold. The API decides it (it knows both the product and the channel's calendar)
+   * and omits it otherwise; a card element conditioned on `fastDelivery` is drawn only
+   * while it is true.
+   */
+  fastDelivery?: boolean;
   imageUrl?: string | null;
   url?: string | null;
   categories?: string | null;
@@ -314,6 +332,12 @@ export interface RecommendationProductsResult {
   widgetId: string;
   products: SelwiseProduct[];
   productCard?: Record<string, unknown> | null;
+  /**
+   * A `shop_the_look` strip's boards, read tolerantly from the answer
+   * (`readShopLookView`): a picture and the points on it, each naming the
+   * `itemCode` of the entry of `products` it opens. Absent on any other strategy.
+   */
+  shopLook?: ShopLookView | null;
   meta?: Record<string, unknown> | null;
   /**
    * The strip answers the shopper's live cart (`free_shipping_complement`,

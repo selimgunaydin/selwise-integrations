@@ -22,6 +22,8 @@
  * version an app may run.
  */
 
+import { SHARED_CART_PARAM, sharedCartKeyOf } from '../vendor/shared-cart.js';
+
 /**
  * Restated from @selwise/messaging-contract (private, so not a dependency of
  * this published SDK); `deep-link.spec.ts` fails when the two disagree.
@@ -103,4 +105,25 @@ export function readDeepLinkAttribution(url: string): DeepLinkAttribution | null
 /** The medium recorded on a message click: lower-case and short, like the browser widget's. */
 export function messageMedium(attribution: DeepLinkAttribution): string {
   return (attribution.utm.utm_medium ?? '').toLowerCase().slice(0, MEDIUM_MAX);
+}
+
+/**
+ * The shared basket a link carries (`?sw_cart=<key>`, `@selwise/tracking-contract/shared-cart`,
+ * vendored), or null — the app's half of what the browser widget's
+ * `takeSharedCartKey` reads off `location`. A malformed key names no basket and
+ * is no business of the app's. Read apart from `readDeepLinkAttribution`: it is
+ * not where the visitor came from but WHAT to put in their basket, and nothing of
+ * it is kept (`Selwise.openSharedCart` holds the keys it has opened in memory).
+ */
+export function readSharedCartKey(url: string): string | null {
+  if (typeof url !== 'string') return null;
+  const withoutFragment = (url.trim().split('#')[0] as string);
+  const queryAt = withoutFragment.indexOf('?');
+  if (queryAt < 0) return null;
+  for (const pair of withoutFragment.slice(queryAt + 1).split('&')) {
+    const eq = pair.indexOf('=');
+    const name = decode(eq >= 0 ? pair.slice(0, eq) : pair).trim().toLowerCase();
+    if (name === SHARED_CART_PARAM) return sharedCartKeyOf(decode(eq >= 0 ? pair.slice(eq + 1) : ''));
+  }
+  return null;
 }

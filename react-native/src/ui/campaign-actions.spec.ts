@@ -347,23 +347,130 @@ describe('the newsletter signup carries its evidence', () => {
     return world.calls.find((call) => call.url.includes('/newsletter'))!;
   }
 
-  it('sends the exact wording the form showed, a version of it, and the screen it was on', async () => {
-    const call = await subscribe(FORM);
+  /** Types the e-mail and the number, ticks the named boxes (by their field), and submits. */
+  async function subscribeWith(item: unknown, ticks: string[], number = '+905321112233') {
+    world.campaigns = [item];
+    const client = await startClient();
+    const { host } = recordingHost();
+    const renderer = await mount(client, host, h(SelwiseSurfaces));
+    await goTo(client, 'app://basket', { pageType: 'cart' });
+    await settle();
+    const inputs = renderer.root.findAllByType(el('TextInput'));
+    await act(async () => {
+      inputs[0]!.props.onChangeText('a@b.co');
+      inputs[1]?.props.onChangeText(number);
+    });
+    for (const field of ticks) {
+      const box = renderer.root
+        .findAllByType(el('Pressable'))
+        .find((node) => node.props.testID === `selwise-pick:text:${field}`)!;
+      await press(box);
+    }
+    await press(renderer.root.findAllByType(el('Pressable')).find((node) => node.props.accessibilityRole === 'button' && textOf(node) === 'Katıl')!);
+    await settle();
+    await client.flush();
+    return world.calls.find((call) => call.url.includes('/newsletter'))!;
+  }
+
+  it('sends the wording of the line the shopper ticked — not the privacy notice — a version of it, and the screen it was on', async () => {
+    const call = await subscribeWith(FORM, ['smsConsentText']);
     expect(call.body).toMatchObject({
       email: 'a@b.co',
       sourcePath: 'app://basket',
-      consentText: 'SMS ile bilgilendirilmeyi kabul ediyorum.\nAydınlatma metni',
+      consentText: 'SMS ile bilgilendirilmeyi kabul ediyorum.',
     });
     expect(call.body!['consentTextVersion']).toMatch(/^[0-9a-f]{8}$/);
     expect(call.headers['x-selwise-api-key']).toBe('api-key');
   });
 
+  it('sends no wording for an address alone: the line was shown, not ticked', async () => {
+    const call = await subscribe(FORM);
+    expect(call.body).not.toHaveProperty('consentText');
+    expect(call.body).not.toHaveProperty('consentTextVersion');
+  });
+
   it('changes the version when the wording changes, and keeps it when only the style does', async () => {
-    const first = await subscribe(FORM);
+    const first = await subscribeWith(FORM, ['smsConsentText']);
     await teardown();
     resetWorld();
-    const edited = await subscribe(campaign('nl', 'newsletter', { content: { ...(FORM['contentJson'] as object), smsConsentText: 'Başka bir metin' } }));
+    const edited = await subscribeWith(
+      campaign('nl', 'newsletter', { content: { ...(FORM['contentJson'] as object), smsConsentText: 'Başka bir metin' } }),
+      ['smsConsentText'],
+    );
     expect(edited.body!['consentTextVersion']).not.toBe(first.body!['consentTextVersion']);
+  });
+
+  describe('the phone channels', () => {
+    const PHONE_FORM = (content: Record<string, unknown>) =>
+      campaign('nl', 'newsletter', { content: { headline: 'Bülten', buttonText: 'Katıl', ...content } });
+
+    it('draws the phone field and only the WhatsApp line when only WhatsApp is on', async () => {
+      world.campaigns = [PHONE_FORM({ collectWhatsApp: true })];
+      const client = await startClient();
+      const { host } = recordingHost();
+      const renderer = await mount(client, host, h(SelwiseSurfaces));
+      await goTo(client, 'app://basket', { pageType: 'cart' });
+      await settle();
+      const ids = renderer.root.findAll((node) => typeof node.props.testID === 'string').map((node) => node.props.testID);
+      expect(ids).toContain('selwise-pick:text:phonePlaceholder');
+      expect(ids).toContain('selwise-pick:text:whatsappConsentText');
+      expect(ids).not.toContain('selwise-pick:text:smsConsentText');
+    });
+
+    it('names whatsapp, with the number and the standard wording, when its line is ticked', async () => {
+      const call = await subscribeWith(PHONE_FORM({ collectWhatsApp: true }), ['whatsappConsentText']);
+      expect(call.body).toMatchObject({ email: 'a@b.co', phone: '+905321112233', channels: ['email', 'whatsapp'] });
+      expect(String(call.body!['consentText'])).toMatch(/WhatsApp.*açık rızam.*"DUR"/);
+    });
+
+    it('names only the channel that was ticked when both are offered', async () => {
+      const form = PHONE_FORM({ collectPhone: true, collectWhatsApp: true });
+      expect((await subscribeWith(form, ['smsConsentText'])).body).toMatchObject({ channels: ['email', 'sms'] });
+      await teardown();
+      resetWorld();
+      expect((await subscribeWith(form, ['smsConsentText', 'whatsappConsentText'])).body).toMatchObject({
+        channels: ['email', 'sms', 'whatsapp'],
+      });
+    });
+
+    it('sends e-mail alone when a number was typed and no line was ticked', async () => {
+      const call = await subscribeWith(PHONE_FORM({ collectPhone: true, collectWhatsApp: true }), []);
+      expect(call.body).not.toHaveProperty('phone');
+      expect(call.body).not.toHaveProperty('channels');
+    });
+
+    it('reads the typed number under the picked country (the picker and its mask, as on the storefront)', async () => {
+      const call = await subscribeWith(
+        PHONE_FORM({ collectWhatsApp: true, phoneCountrySelector: true, phoneDefaultCountry: 'DE' }),
+        ['whatsappConsentText'],
+        '15123456789',
+      );
+      expect(call.body).toMatchObject({ phone: '+4915123456789', channels: ['email', 'whatsapp'] });
+    });
+
+    it('keeps the number box off the form until a tick asks for it (after_tick), and draws the WhatsApp notice link', async () => {
+      world.campaigns = [
+        PHONE_FORM({
+          collectWhatsApp: true,
+          phoneFieldReveal: 'after_tick',
+          whatsappPrivacyNoticeUrl: 'https://example.com/wa',
+        }),
+      ];
+      const client = await startClient();
+      const { host } = recordingHost();
+      const renderer = await mount(client, host, h(SelwiseSurfaces));
+      await goTo(client, 'app://basket', { pageType: 'cart' });
+      await settle();
+      const idsOf = () =>
+        renderer.root.findAll((node) => typeof node.props.testID === 'string').map((node) => node.props.testID);
+      expect(idsOf()).not.toContain('selwise-pick:text:phonePlaceholder');
+      expect(idsOf()).toContain('selwise-pick:text:whatsappPrivacyNoticeText');
+      const box = renderer.root
+        .findAllByType(el('Pressable'))
+        .find((node) => node.props.testID === 'selwise-pick:text:whatsappConsentText')!;
+      await press(box);
+      expect(idsOf()).toContain('selwise-pick:text:phonePlaceholder');
+    });
   });
 
   it('sends no wording when the form showed none', async () => {

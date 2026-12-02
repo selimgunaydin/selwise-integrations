@@ -48,7 +48,7 @@ export function SearchSuggestionsView(props: SearchSuggestionsViewProps): ReactE
     h(
       View,
       { key: `${text}-heading`, style: s({ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }) },
-      h(Text, { accessibilityRole: 'header', style: s({ fontSize: 14, fontWeight: '600', color: theme.colors.text }) }, text),
+      h(Text, { accessibilityRole: 'header', style: s({ fontSize: theme.text.body, fontWeight: '600', color: theme.colors.text }) }, text),
       action ?? null
     );
 
@@ -73,9 +73,9 @@ export function SearchSuggestionsView(props: SearchSuggestionsViewProps): ReactE
           flexDirection: 'row',
           alignItems: 'center',
           borderWidth: 1,
-          borderColor: theme.colors.border,
+          borderColor: theme.chips.border,
           borderRadius: theme.chipRadius,
-          backgroundColor: theme.colors.background,
+          backgroundColor: theme.chips.background,
         }),
       },
       h(
@@ -86,7 +86,7 @@ export function SearchSuggestionsView(props: SearchSuggestionsViewProps): ReactE
           accessibilityLabel: term,
           style: s({ paddingHorizontal: 12, paddingVertical: 7, minHeight: 32, justifyContent: 'center' }),
         },
-        h(Text, { numberOfLines: 1, style: s({ fontSize: 13, color: theme.colors.text }) }, term)
+        h(Text, { numberOfLines: 1, style: s({ fontSize: theme.text.sm, color: theme.chips.text }) }, term)
       ),
       kind === 'recent' ? removeButton(term) : null
     );
@@ -102,7 +102,7 @@ export function SearchSuggestionsView(props: SearchSuggestionsViewProps): ReactE
         hitSlop: 6,
         style: s({ paddingRight: 10, paddingLeft: 2, minHeight: 32, justifyContent: 'center' }),
       },
-      h(Text, { style: s({ fontSize: 15, color: theme.colors.muted }) }, '×')
+      h(Text, { style: s({ fontSize: theme.text.title, color: theme.colors.muted }) }, '×')
     );
 
   const termRow = (kind: 'recent' | 'popularSearch', term: string) => {
@@ -119,7 +119,7 @@ export function SearchSuggestionsView(props: SearchSuggestionsViewProps): ReactE
           accessibilityLabel: term,
           style: s({ flex: 1, minHeight: 40, justifyContent: 'center' }),
         },
-        h(Text, { numberOfLines: 1, style: s({ fontSize: 14, color: theme.colors.text }) }, term)
+        h(Text, { numberOfLines: 1, style: s({ fontSize: theme.text.body, color: theme.colors.text }) }, term)
       ),
       kind === 'recent' ? removeButton(term) : null
     );
@@ -156,7 +156,7 @@ export function SearchSuggestionsView(props: SearchSuggestionsViewProps): ReactE
                     style: s({ width: 72, height: 72, borderRadius: theme.radius, backgroundColor: theme.colors.surfaceAlt }),
                   })
                 : h(View, { style: s({ width: 72, height: 72, borderRadius: theme.radius, backgroundColor: theme.colors.surfaceAlt }) }),
-              h(Text, { numberOfLines: 2, style: s({ fontSize: 12, textAlign: 'center', color: theme.colors.text }) }, categoryName(category.name))
+              h(Text, { numberOfLines: 2, style: s({ fontSize: theme.text.xs, textAlign: 'center', color: theme.colors.text }) }, categoryName(category.name))
             );
           })
         )
@@ -182,7 +182,7 @@ export function SearchSuggestionsView(props: SearchSuggestionsViewProps): ReactE
                     style: s({ width: 32, height: 32, borderRadius: theme.radius, backgroundColor: theme.colors.surfaceAlt }),
                   })
                 : null,
-              h(Text, { numberOfLines: 1, style: s({ flex: 1, fontSize: 14, color: theme.colors.text }) }, categoryName(category.name))
+              h(Text, { numberOfLines: 1, style: s({ flex: 1, fontSize: theme.text.body, color: theme.colors.text }) }, categoryName(category.name))
             );
           })
         );
@@ -212,13 +212,13 @@ export function SearchSuggestionsView(props: SearchSuggestionsViewProps): ReactE
                 style: s({ width: 128, aspectRatio: theme.imageRatio, borderRadius: theme.radius, backgroundColor: theme.colors.surfaceAlt }),
               })
             : h(View, { style: s({ width: 128, aspectRatio: theme.imageRatio, borderRadius: theme.radius, backgroundColor: theme.colors.surfaceAlt }) }),
-          h(Text, { numberOfLines: 2, style: s({ fontSize: 12, color: theme.colors.text }) }, String(product.title || '')),
+          h(Text, { numberOfLines: 2, style: s({ fontSize: theme.text.xs, color: theme.colors.text }) }, String(product.title || '')),
           h(
             View,
             { style: s({ flexDirection: 'row', alignItems: 'center', gap: 6 }) },
-            h(Text, { style: s({ fontSize: 13, fontWeight: '600', color: theme.colors.text }) }, formatSearchPrice(price, product.currency, locale)),
+            h(Text, { style: s({ fontSize: theme.text.sm, fontWeight: '600', color: theme.colors.price }) }, formatSearchPrice(price, product.currency, locale)),
             Number.isFinite(original) && original > price
-              ? h(Text, { style: s({ fontSize: 11, color: theme.colors.muted, textDecorationLine: 'line-through' }) }, formatSearchPrice(original, product.currency, locale))
+              ? h(Text, { style: s({ fontSize: theme.text['2xs'], color: theme.colors.muted, textDecorationLine: 'line-through' }) }, formatSearchPrice(original, product.currency, locale))
               : null
           )
         );
@@ -237,7 +237,7 @@ export function SearchSuggestionsView(props: SearchSuggestionsViewProps): ReactE
           h(
             Pressable,
             { onPress: onClearRecent, accessibilityRole: 'button', accessibilityLabel: t('clearRecent'), hitSlop: 8 },
-            h(Text, { style: s({ fontSize: 12, color: theme.colors.muted }) }, t('clearRecent'))
+            h(Text, { style: s({ fontSize: theme.text.xs, color: theme.colors.muted }) }, t('clearRecent'))
           )
         ),
         terms('recent', sections.recent, config.recent.display)

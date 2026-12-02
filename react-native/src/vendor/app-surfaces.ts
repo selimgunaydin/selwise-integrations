@@ -16,8 +16,8 @@
  *
  * On a website a recommendation strip's place is a CSS selector. A native
  * screen has nothing to match one against, so the app mounts named points
- * (`<SelwiseSlot screenName="ProductDetail" slot="pdp-under-info" />`,
- * `@selwise/akinon-appmaker-plugin`) and the merchant picks one in the
+ * (`<SelwiseSlot screen="app://product" slot="pdp-under-info" />`, or with
+ * the App Maker plugin `screenName="ProductDetail"`) and the merchant picks one in the
  * dashboard. The pick is stored where the web stores its selector — the
  * strip's `containerSelector`, written as `[data-selwise-slot="pdp-under-info"]`
  * (the same attribute form the web demos already use) — so nothing about the
@@ -39,6 +39,7 @@
  *   import { APP_SCREEN_SLOTS } from '@selwise/widget-contract/app-surfaces'
  */
 
+import { ownValue } from './own-value.js';
 import type { PageType } from './page-targeting.js';
 
 export interface AppScreen {
@@ -209,6 +210,25 @@ export function appDefaultSlot(screen: AppScreenSlots): string {
   return screen.slots[screen.slots.length - 1] ?? '';
 }
 
+/**
+ * Where a strip that names the point `named` (null: it names none) is drawn on `screen`; null when it is
+ * not drawn there. The ONE rule the SDK (`slotOfWidget`), the dashboard's picker and the API's
+ * screen-experiment ownership check all read:
+ *
+ * - a point this screen mounts: that point;
+ * - a point of ANOTHER screen of the catalogue: nowhere (never this screen's last point);
+ * - no name, or a name no screen has: this screen's last point — and nowhere on a screen with none.
+ */
+export function appPointOnScreen(
+  named: string | null | undefined,
+  screen: AppScreen | null | undefined
+): string | null {
+  if (!screen || screen.slots.length === 0) return null;
+  if (named && screen.slots.includes(named)) return named;
+  if (named && appScreenOfSlot(named)) return null;
+  return appDefaultSlot(screen);
+}
+
 /** The screens that carry one of these page types, in catalogue order. */
 export function appScreensOfPageTypes(pageTypes: readonly string[]): readonly AppScreen[] {
   return APP_SCREENS.filter((screen) => pageTypes.includes(screen.pageType));
@@ -252,5 +272,5 @@ export function appLinkOfStorefrontLink(link: string): string {
   const path = (text.split(/[?#]/, 1)[0] ?? '').toLowerCase();
   const first = path.split('/').filter(Boolean)[0];
   if (!first) return 'app://home';
-  return STOREFRONT_SEGMENT_SCREENS[first] ?? 'app://category';
+  return ownValue(STOREFRONT_SEGMENT_SCREENS, first, 'app://category');
 }

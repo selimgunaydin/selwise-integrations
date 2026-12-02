@@ -15,7 +15,9 @@
  *
  * Beyond the Google fields it carries what Selwise maps on top of the preset:
  * `cart_code` (the basket's code, ≠ id), `discount_rate` (the on_sale strategy
- * needs it), `category_hierarchy`, ratings/badges, and free attributes
+ * needs it), `ship_days` (dispatch time in days; left out when the store does not say),
+ * `lowest_price_30d` (the lowest price of the 30 days before a discount, stated by the store
+ * on some discounted products only), `category_hierarchy`, ratings/badges, and free attributes
  * (material, size chart…) that land in `products.attributes_json` for
  * enrichment templates (`${attr.<key>}`).
  */
@@ -81,6 +83,8 @@ ${p.gender ? `<g:gender>${p.gender === 'Kadın' ? 'female' : p.gender === 'Erkek
 <review_count>${p.reviewCount}</review_count>
 <is_new>${p.isNew ? 'true' : 'false'}</is_new>
 <is_bestseller>${p.isBestseller ? 'true' : 'false'}</is_bestseller>
+${p.shipDays !== undefined ? `<ship_days>${p.shipDays}</ship_days>` : ''}
+${p.lowestPrice30d !== undefined ? `<lowest_price_30d>${p.lowestPrice30d.toFixed(2)}</lowest_price_30d>` : ''}
 <created_at>${p.createdAt}</created_at>
 ${extra}
 ${variants}

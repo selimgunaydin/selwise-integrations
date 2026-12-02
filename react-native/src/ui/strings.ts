@@ -17,6 +17,16 @@ const TR: Table = {
   'socialProof.views': '{count} kişi bu ürünü görüntüledi',
   'socialProof.cart': '{count} kişi sepete ekledi',
   'newsletter.subscribe': 'Abone ol',
+  'newsletter.smsConsent': 'Kampanya ve sipariş bilgilerini SMS ile almayı kabul ediyorum.',
+  'newsletter.whatsappConsent':
+    'Kampanya ve ürün bilgilerinin WhatsApp üzerinden ticari elektronik ileti olarak gönderilmesine açık rızam var. İstediğim zaman "DUR" yazarak çıkabilirim.',
+  'newsletter.phoneLabel': 'Telefon numaranız',
+  'newsletter.phonePlaceholder': '0555 000 11 22',
+  'newsletter.phoneNationalPlaceholder': 'Telefon numarası',
+  'newsletter.countryLabel': 'Ülke kodu',
+  'newsletter.successWhatsapp': 'Teşekkürler! Kampanyalarımızı WhatsApp üzerinden de alacaksınız.',
+  'newsletter.emailInvalid': 'Geçerli bir e-posta adresi girin.',
+  'newsletter.consentRequired': 'Telefonla ulaşılmak için ilgili onay kutusunu işaretleyin.',
   close: 'Kapat',
 };
 
@@ -24,10 +34,33 @@ const EN: Table = {
   'socialProof.views': '{count} people viewed this product',
   'socialProof.cart': '{count} people added this to their basket',
   'newsletter.subscribe': 'Subscribe',
+  'newsletter.smsConsent': 'I agree to receive SMS updates about offers and orders.',
+  'newsletter.whatsappConsent':
+    'I explicitly agree to receive commercial messages about offers and product updates on WhatsApp. I can opt out at any time by replying "STOP".',
+  'newsletter.phoneLabel': 'Your phone number',
+  'newsletter.phonePlaceholder': '0555 000 11 22',
+  'newsletter.phoneNationalPlaceholder': 'Phone number',
+  'newsletter.countryLabel': 'Country code',
+  'newsletter.successWhatsapp': 'Thanks! You will get our offers on WhatsApp too.',
+  'newsletter.emailInvalid': 'Enter a valid email address.',
+  'newsletter.consentRequired': 'Tick the consent box to be reached by phone.',
   close: 'Close',
 };
 
-export type StringKey = 'socialProof.views' | 'socialProof.cart' | 'newsletter.subscribe' | 'close';
+export type StringKey =
+  | 'socialProof.views'
+  | 'socialProof.cart'
+  | 'newsletter.subscribe'
+  | 'newsletter.smsConsent'
+  | 'newsletter.whatsappConsent'
+  | 'newsletter.phoneLabel'
+  | 'newsletter.phonePlaceholder'
+  | 'newsletter.phoneNationalPlaceholder'
+  | 'newsletter.countryLabel'
+  | 'newsletter.successWhatsapp'
+  | 'newsletter.emailInvalid'
+  | 'newsletter.consentRequired'
+  | 'close';
 
 /** True when sentences should be Turkish: no language named, or a Turkish one. */
 export function isTurkishLocale(locale: string | null | undefined): boolean {

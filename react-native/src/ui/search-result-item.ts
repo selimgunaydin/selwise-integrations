@@ -57,7 +57,7 @@ function Title(props: {
     : [{ text: title, marked: false }];
   return h(
     Text,
-    { numberOfLines: lines, ...(unstyled ? {} : { style: { fontSize: 14, fontWeight: '500', color: theme.colors.text } }) },
+    { numberOfLines: lines, ...(unstyled ? {} : { style: { fontSize: theme.text.body, fontWeight: '500', color: theme.colors.text } }) },
     ...segments.map((segment, at) =>
       segment.marked
         ? h(Text, { key: at, style: unstyled ? undefined : { fontWeight: '700', color: theme.colors.highlight } }, segment.text)
@@ -84,7 +84,7 @@ export function SearchResultItem(props: SearchResultItemProps): ReactElement {
   const discount = fields.discount && Number(product.discountRate) > 0 ? Math.round(Number(product.discountRate)) : 0;
   const firstCategory = splitCategoryList(product.categories)[0];
 
-  const imageSize = grid ? undefined : 64;
+  const imageSize = grid ? undefined : theme.rowImage;
   const image = product.imageUrl
     ? h(SelwiseImage, {
         uri: String(product.imageUrl),
@@ -112,13 +112,13 @@ export function SearchResultItem(props: SearchResultItemProps): ReactElement {
             Text,
             // A price is one line at its text's width and the row wraps whole prices
             // (the card's rule, `card-tree.ts` `wrapsPrices`): never a number split in two.
-            { style: s({ fontSize: 14, fontWeight: '600', color: theme.colors.text, flexShrink: 0 }), numberOfLines: 1 },
+            { style: s({ fontSize: theme.text.body, fontWeight: '600', color: theme.colors.price, flexShrink: 0 }), numberOfLines: 1 },
             formatSearchPrice(price, product.currency, locale)
           ),
           hasOldPrice
             ? h(
                 Text,
-                { style: s({ fontSize: 12, color: theme.colors.muted, textDecorationLine: 'line-through', flexShrink: 0 }), numberOfLines: 1 },
+                { style: s({ fontSize: theme.text.xs, color: theme.colors.muted, textDecorationLine: 'line-through', flexShrink: 0 }), numberOfLines: 1 },
                 formatSearchPrice(original, product.currency, locale)
               )
             : null,
@@ -127,7 +127,7 @@ export function SearchResultItem(props: SearchResultItemProps): ReactElement {
                 Text,
                 {
                   style: s({
-                    fontSize: 11,
+                    fontSize: theme.text['2xs'],
                     fontWeight: '700',
                     color: theme.colors.saleText,
                     backgroundColor: theme.colors.sale,
@@ -149,7 +149,7 @@ export function SearchResultItem(props: SearchResultItemProps): ReactElement {
     fields.stock && typeof product.inStock === 'boolean'
       ? h(
           Text,
-          { style: s({ fontSize: 12, color: product.inStock ? theme.colors.muted : theme.colors.sale }) },
+          { style: s({ fontSize: theme.text.xs, color: product.inStock ? theme.colors.muted : theme.colors.sale }) },
           t(product.inStock ? 'inStock' : 'outOfStock')
         )
       : null;
@@ -192,7 +192,7 @@ export function SearchResultItem(props: SearchResultItemProps): ReactElement {
         },
         h(
           Text,
-          { style: s({ fontSize: 13, fontWeight: '600', color: theme.colors.accentText }) },
+          { style: s({ fontSize: theme.text.sm, fontWeight: '600', color: theme.colors.accentText }) },
           cartLabel || '+'
         )
       )
@@ -208,7 +208,7 @@ export function SearchResultItem(props: SearchResultItemProps): ReactElement {
             testID: 'selwise-search-cart-message',
             accessibilityRole: 'alert' as const,
             accessibilityLiveRegion: 'polite' as const,
-            style: s({ fontSize: 12, color: theme.colors.sale, marginTop: 2 }),
+            style: s({ fontSize: theme.text.xs, color: theme.colors.sale, marginTop: 2 }),
           },
           props.cartMessage
         )
@@ -228,13 +228,13 @@ export function SearchResultItem(props: SearchResultItemProps): ReactElement {
     { ...tapProps, style: s({ gap: 3 }) },
     h(Title, { product, query, highlight, theme, lines: grid ? 2 : layout === 'compact' ? 1 : 2, unstyled }),
     fields.description && product.description
-      ? h(Text, { numberOfLines: 2, style: s({ fontSize: 12, color: theme.colors.muted }) }, String(product.description))
+      ? h(Text, { numberOfLines: 2, style: s({ fontSize: theme.text.xs, color: theme.colors.muted }) }, String(product.description))
       : null,
     priceRow,
     fields.category && firstCategory
       ? h(
           Text,
-          { numberOfLines: 1, style: s({ fontSize: 12, color: theme.colors.muted }) },
+          { numberOfLines: 1, style: s({ fontSize: theme.text.xs, color: theme.colors.muted }) },
           formatCategoryName(firstCategory, categories.naming)
         )
       : null,

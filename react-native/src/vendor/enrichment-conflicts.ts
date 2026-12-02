@@ -170,13 +170,16 @@ export function resolveEnrichmentConflicts<
  *    (`formattedOriginalPrice`, `discountRate`, `savings`) and the
  *    `data-selwise-hide-when-empty` marker. Without it the server applies both
  *    itself, so an older client never shows a token as written.
+ *  - `lowest30` — the client's block pass knows the lowest-price tokens
+ *    (`lowestPrice30d`, `formattedLowestPrice30d`). Without it the server prints
+ *    them itself, for the same reason.
  *
  * A client that does not announce it (a CDN-cached widget, an older SDK) gets
  * the response it always got: the winner already chosen on the server, nothing
  * extra on the wire. Shipping it the candidates would make it draw all of them
  * on top of each other.
  */
-export const ENRICHMENT_CLIENT_CAPABILITIES = ['conflicts', 'tokens'] as const;
+export const ENRICHMENT_CLIENT_CAPABILITIES = ['conflicts', 'tokens', 'lowest30'] as const;
 export type EnrichmentClientCapability = (typeof ENRICHMENT_CLIENT_CAPABILITIES)[number];
 
 /** `capabilities=conflicts,other` or repeated; anything unknown is ignored. */

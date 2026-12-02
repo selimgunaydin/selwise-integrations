@@ -1,3 +1,4 @@
+import type { ShopLookView } from '../vendor/shop-look-settings.js';
 import type { DynamicCart } from '../vendor/dynamic-content.js';
 import { fnv1a32 } from '../vendor/control-group.js';
 import type {
@@ -69,6 +70,8 @@ export interface Strip {
   widget: RecommendationWidgetSummary;
   products: SelwiseProduct[];
   productCard: Record<string, unknown> | null;
+  /** `shop_the_look`: the boards the products answer carried; null on any other strip. */
+  shopLook?: ShopLookView | null;
   /** The strip follows the basket: ask for it with `follow`, which fills `products`. */
   followsCart?: boolean;
   /** How many times a basket-following strip came back on screen (`follow` sets it). */
@@ -112,11 +115,11 @@ export interface StripClient extends RecommendationWidgetSource {
     productItemCodes?: string[],
     options?: { basis?: 'visible' }
   ): void;
-  trackRecommendationClick(widgetId: string, itemCode: string, position?: number): void;
+  trackRecommendationClick(widgetId: string, itemCode: string, position?: number, extra?: Record<string, string>): void;
   trackRecommendationAddToCart(widgetId: string, itemCode: string, metadata?: Record<string, string | number | boolean | null>): void;
   trackRecommendationAddAll(
     widgetId: string,
-    outcome: { requested: number; added: number; failed: number; needsSize: number }
+    outcome: { requested: number; added: number; failed: number; needsSize: number; boardId?: string }
   ): void;
   recommendationCapBlock(widgetId: string, cap: FrequencyCapConfig | null | undefined): keyof FrequencyCapConfig | null;
   recordRecommendationShown(widgetId: string, cap: FrequencyCapConfig | null | undefined): Promise<void>;
@@ -534,6 +537,7 @@ export class StripService {
         widget: answered,
         products: result.products,
         productCard: result.productCard || null,
+        ...(result.shopLook ? { shopLook: result.shopLook } : {}),
         ...experiment,
       },
       emptied: false,
@@ -610,6 +614,7 @@ export class StripService {
         widget: state.widget || strip.widget,
         products: state.products,
         productCard: state.productCard || strip.productCard || null,
+        ...((state.shopLook ?? strip.shopLook) ? { shopLook: state.shopLook ?? strip.shopLook } : {}),
         followsCart: state.followsCart,
         appearance: state.appearance,
         ...(experiment ? { experiment } : {}),
@@ -639,9 +644,9 @@ export class StripService {
     this.client.trackRecommendationImpression(widgetId, codes, options);
   }
 
-  trackClick(widgetId: string, itemCode: string, position?: number): void {
+  trackClick(widgetId: string, itemCode: string, position?: number, extra?: Record<string, string>): void {
     if (!widgetId || !itemCode) return;
-    this.client.trackRecommendationClick(widgetId, itemCode, position);
+    this.client.trackRecommendationClick(widgetId, itemCode, position, extra);
   }
 
   /** A product added from the strip, which the basket took. */
@@ -669,7 +674,7 @@ export class StripService {
   /** One press of a look's "add all". */
   trackAddAll(
     widgetId: string,
-    outcome: { requested: number; added: number; failed: number; needsSize: number }
+    outcome: { requested: number; added: number; failed: number; needsSize: number; boardId?: string }
   ): void {
     if (!widgetId) return;
     this.client.trackRecommendationAddAll(widgetId, outcome);

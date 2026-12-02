@@ -67,6 +67,14 @@ export const APP_WIDGET_TYPES = [
   'custom',
   'product_view_count',
   'cart_count',
+  // The three games: drawn natively by the SDK,
+  // the result chosen by the server exactly as on the web.
+  'spin_wheel',
+  'scratch_card',
+  'gift_box',
+  // A button the SDK draws in a screen's point (`basket-under-items`), handing the shopper's basket to
+  // the host's share sheet: only where the host gives the SDK its basket's lines (`SelwiseHost.getCartLines`).
+  'share_cart',
 ] as const;
 
 export type AppWidgetType = (typeof APP_WIDGET_TYPES)[number];
@@ -128,6 +136,10 @@ export const APP_WIDGET_PLACEMENT: Readonly<Record<AppWidgetType, AppWidgetPlace
     defaultSlot: 'pdp-under-info',
   },
   cart_count: { mode: 'slot', positions: [], slot: 'required', defaultPosition: '', defaultSlot: 'pdp-under-info' },
+  spin_wheel: { mode: 'modal', positions: ['center'], slot: 'none', defaultPosition: 'center' },
+  scratch_card: { mode: 'modal', positions: ['center'], slot: 'none', defaultPosition: 'center' },
+  gift_box: { mode: 'modal', positions: ['center'], slot: 'none', defaultPosition: 'center' },
+  share_cart: { mode: 'slot', positions: [], slot: 'required', defaultPosition: '', defaultSlot: 'basket-under-items' },
 };
 
 /** The placement of an app-renderable type; null for one an app cannot draw. */
@@ -166,6 +178,32 @@ const rule = (field: string, out: string = field, aliases?: readonly string[]): 
 const TITLE_ALIASES = ['titleText', 'headline'] as const;
 const TEXT_ALIASES = ['description', 'subtitle'] as const;
 const CTA = [rule('buttonText', 'buttonText', ['ctaText']), rule('buttonUrl', 'buttonUrl', ['ctaUrl'])] as const;
+
+/** What a game reads: its words, its prizes, the e-mail gate and the result. The same three times. */
+const GAME_RULES = [
+  rule('title', 'title', TITLE_ALIASES),
+  rule('text', 'text', TEXT_ALIASES),
+  rule('playButtonText'),
+  rule('imageUrl'),
+  rule('stageImageUrl'),
+  rule('slices'),
+  rule('requireEmail'),
+  rule('emailLabel'),
+  rule('emailPlaceholder'),
+  rule('privacyNoticeText'),
+  rule('privacyNoticeUrl'),
+  rule('marketingConsentText'),
+  rule('termsText'),
+  rule('termsUrl'),
+  rule('allowWithoutConsent'),
+  rule('confetti'),
+  rule('winFeedback'),
+  rule('resultTitle'),
+  rule('resultText'),
+  ...CTA,
+  rule('soldOutText'),
+  rule('errorMessage'),
+] as const;
 
 /**
  * Per type, what an app renderer reads from the content a campaign stores.
@@ -224,12 +262,22 @@ export const APP_CONTENT_RULES: Readonly<Record<AppWidgetType, readonly AppConte
     rule('emailPlaceholder', 'placeholder', ['placeholder']),
     rule('collectPhone'),
     rule('phonePlaceholder'),
+    rule('phoneCountrySelector'),
+    rule('phoneDefaultCountry'),
+    rule('phoneFieldReveal'),
+    rule('consentPlacement'),
     rule('smsConsentText'),
+    rule('collectWhatsApp'),
+    rule('whatsappConsentText'),
+    rule('whatsappPrivacyNoticeText'),
+    rule('whatsappPrivacyNoticeUrl'),
     rule('privacyNoticeText'),
     rule('privacyNoticeUrl'),
     rule('buttonText', 'buttonText', ['ctaText']),
     rule('successMessage', 'successText', ['successText']),
+    rule('whatsappSuccessMessage'),
     rule('errorMessage'),
+    rule('invalidPhoneMessage'),
     rule('submittingButtonText'),
     rule('successButtonText'),
   ],
@@ -243,6 +291,22 @@ export const APP_CONTENT_RULES: Readonly<Record<AppWidgetType, readonly AppConte
     ...CTA,
     rule('completeButtonText'),
     rule('completeButtonUrl'),
+  ],
+  spin_wheel: GAME_RULES,
+  scratch_card: [...GAME_RULES, rule('hintText')],
+  gift_box: GAME_RULES,
+  share_cart: [
+    rule('buttonText', 'buttonText', ['ctaText']),
+    rule('text', 'text', TEXT_ALIASES),
+    rule('shareTitle'),
+    rule('shareText'),
+    rule('emptyText'),
+    rule('failedText'),
+    rule('showWhatsAppButton'),
+    rule('showEmailButton'),
+    rule('showSmsButton'),
+    rule('showTelegramButton'),
+    rule('expiryDays'),
   ],
 };
 

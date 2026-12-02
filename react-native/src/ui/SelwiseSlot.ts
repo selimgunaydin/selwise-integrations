@@ -357,17 +357,33 @@ function ArmSlot(
   );
 }
 
-export function SelwiseSlot(props: SelwiseSlotProps): ReactElement {
-  const { slot, sku } = props;
+export function SelwiseSlot(rawProps: SelwiseSlotProps): ReactElement {
+  // The dashboard stores a point's name lower-cased (`appSlotOfSelector`), so the name the app
+  // writes is read the same way: `slot="PDP-Under-Info"` is the point `pdp-under-info`.
+  const slot = rawProps.slot.trim().toLowerCase();
+  const props = { ...rawProps, slot };
+  const { sku } = props;
   const current = useScreen();
   const screen = props.screen ?? current.pageUrl ?? '';
   const { board, token } = useMountSlot(slot);
   const arm = useSlotArm(screen, slot);
+  const armKind = arm ? arm.module.kind : null;
 
-  if (props.debug && !slotsOf(screen).includes(slot)) {
-    // eslint-disable-next-line no-console
-    console.log('[Selwise] "' + slot + '" is not a slot of ' + (screen || 'an unnamed screen'));
-  }
+  // Said once per (screen, point, arm kind), not on every render.
+  useEffect(() => {
+    if (!props.debug) return;
+    if (!slotsOf(screen).includes(slot)) {
+      // eslint-disable-next-line no-console
+      console.log('[Selwise] "' + slot + '" is not a slot of ' + (screen || 'an unnamed screen'));
+    }
+    if (armKind === 'enrichment' && !sku) {
+      // The arm is still counted as exposed (the same moment for every arm), so say why it is empty.
+      // eslint-disable-next-line no-console
+      console.log(
+        '[Selwise] "' + slot + '" is owned by a screen experiment whose arm is a product block, but this point has no `sku`: it draws nothing'
+      );
+    }
+  }, [props.debug, screen, slot, armKind, sku]);
 
   return h(
     SlotBoundary,

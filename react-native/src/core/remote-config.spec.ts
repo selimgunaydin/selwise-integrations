@@ -124,7 +124,23 @@ describe('normalizeRemoteConfig', () => {
       expect(remote.theme).toEqual({});
       expect(remote.sharedCatalog).toBe(false);
       expect(remote.searchEnabled).toBe(false);
+      expect(remote.sizeAdvisor.enabled).toBe(false);
     }
+  });
+
+  it('reads whether the size advisor is on from the one flag the app needs', () => {
+    expect(normalizeRemoteConfig({ ...PAYLOAD, sizeAdvisor: { enabled: true, selector: null, fallbackSelectors: [], position: 'after' } }).sizeAdvisor.enabled).toBe(true);
+    expect(normalizeRemoteConfig({ ...PAYLOAD, sizeAdvisor: { enabled: false } }).sizeAdvisor.enabled).toBe(false);
+    expect(normalizeRemoteConfig(PAYLOAD).sizeAdvisor.enabled).toBe(false);
+  });
+
+  it('reads the live finders and where each is offered, and none when the key is absent', () => {
+    const remote = normalizeRemoteConfig({
+      ...PAYLOAD,
+      finders: [{ id: 'f1', version: 3, title: 'Find shoes', placements: [{ id: 'p', kind: 'floating', label: 'Pick', pageTypes: ['home'] }] }],
+    });
+    expect(remote.finders).toEqual([{ id: 'f1', version: 3, title: 'Find shoes', welcome: '', ui: {}, look: {}, placements: [{ id: 'p', kind: 'floating', label: 'Pick', pageTypes: ['home'] }] }]);
+    expect(normalizeRemoteConfig(PAYLOAD).finders).toEqual([]);
   });
 
   it('keeps offlinePersistence true when the merchant left it on', () => {

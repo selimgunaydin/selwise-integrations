@@ -29,6 +29,7 @@ export const controls = {
   /** What `Animated.timing` was asked to do, in order. */
   animations: [] as Array<{ from: number; to: number; duration: number }>,
   loops: 0,
+  reduceMotion: false,
   /** Offsets a list was asked to scroll to, in order. */
   scrolls: [] as number[],
   reset(): void {
@@ -38,6 +39,7 @@ export const controls = {
     controls.deviceEvents.clear();
     controls.animations = [];
     controls.loops = 0;
+    controls.reduceMotion = false;
     controls.scrolls = [];
   },
   emitAppState(state: string): void {
@@ -140,8 +142,26 @@ export const Easing = {
   cubic: 'cubic',
   ease: 'ease',
   inOut: (fn: unknown) => fn,
+  bezier: (...points: number[]) => `bezier(${points.join(',')})`,
 };
 
+/** The system share sheet: a spec reads what it was handed. */
+export const Share = {
+  sharedAction: 'sharedAction',
+  dismissedAction: 'dismissedAction',
+  shared: [] as Array<{ message?: string; title?: string }>,
+  /** A spec sets this to `'dismissedAction'` to be the shopper who closes the sheet. */
+  answer: 'sharedAction' as string,
+  async share(content: { message?: string; title?: string }) {
+    Share.shared.push(content);
+    return { action: Share.answer };
+  },
+};
+/** The system's "reduce motion" setting: a test flips `controls.reduceMotion`. */
+export const AccessibilityInfo = {
+  isReduceMotionEnabled: async () => controls.reduceMotion,
+  addEventListener: (_event: string, _handler: (value: boolean) => void) => ({ remove() {} }),
+};
 export const Platform = { OS: 'ios' };
 export const StatusBar = { currentHeight: 24 };
 

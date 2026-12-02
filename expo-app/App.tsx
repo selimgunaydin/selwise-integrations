@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -8,6 +8,8 @@ import { ArdisaSelwiseProvider } from './src/host';
 import { NavigationProvider, useNavigation, type Tab } from './src/navigation';
 import { listenToPush, syncPush } from './src/push';
 import { StoreProvider, useStore } from './src/store';
+import { useSharedCartLinks } from './src/shared-cart';
+import { STORE_URL } from './src/selwise';
 import { ConsentSheet, restoreConsent } from './src/components/ConsentSheet';
 import { HomeScreen } from './src/screens/HomeScreen';
 import { SearchScreen } from './src/screens/SearchScreen';
@@ -66,7 +68,12 @@ export default function App() {
 
 function Shell() {
   const { tab, product, goTo, openLink } = useNavigation();
-  const { itemCount } = useStore();
+  const { itemCount, lines } = useStore();
+  // A friend's basket link puts its products into this app's basket.
+  useSharedCartLinks();
+  // The basket the share button shares: the app's own lines, by the code its basket takes.
+  const shareLines = useRef(lines);
+  shareLines.current = lines;
 
   // A tap on a Selwise notification opens the screen it points at.
   useEffect(() => listenToPush(openLink), [openLink]);
@@ -91,7 +98,12 @@ function Shell() {
           names (`trackScreenView`), so launching a campaign never needs a release.
           It sits above the tab bar, which is not part of it.
         */}
-        <SelwiseSurfaces />
+        <SelwiseSurfaces
+          shareCart={{
+            baseUrl: STORE_URL,
+            getLines: () => shareLines.current.map((line) => ({ code: line.product.itemCode, quantity: line.qty })),
+          }}
+        />
       </View>
       <View style={{ flexDirection: 'row', borderTopWidth: 1, borderColor: colors.line, backgroundColor: '#fff' }}>
         {TABS.map(([key, label]) => (

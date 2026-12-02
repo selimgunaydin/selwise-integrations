@@ -1,4 +1,4 @@
-import { APP_SCREEN_SLOTS, appDefaultSlot, appScreenOfUrl, appSlotOfSelector } from '../vendor/app-surfaces.js';
+import { APP_SCREEN_SLOTS, appDefaultSlot, appPointOnScreen, appScreenOfUrl, appSlotOfSelector } from '../vendor/app-surfaces.js';
 
 /**
  * Where on a screen a recommendation strip is drawn.
@@ -68,9 +68,5 @@ export function defaultSlotOf(screen: string | null | undefined): string | null 
  *   default point, as a strip with no point always was.
  */
 export function slotOfWidget(widget: SlotWidget, screen: string | null | undefined): string | null {
-  const slots = slotsOf(screen);
-  const named = slotNameOf(widget);
-  if (named && slots.includes(named)) return named;
-  if (named && APP_SCREEN_SLOTS.some((other) => other.slots.includes(named))) return null;
-  return defaultSlotOf(screen);
+  return appPointOnScreen(slotNameOf(widget), appScreenOfUrl(screen));
 }

@@ -7,6 +7,7 @@ import {
   type CardVariant,
 } from '../../vendor/product-card-variant-logic.js';
 import { resolveCardAction, CARD_ACTIONS } from '../../vendor/product-card-logic.js';
+import { SHARED_CART_BOUNDS } from '../../vendor/shared-cart.js';
 import type { SelwiseProduct } from '../../types.js';
 
 /**
@@ -172,4 +173,38 @@ export async function addAllSequentially<T>(
     else outcome.failed += 1;
   }
   return outcome;
+}
+
+/** The most one line adds: a basket line is a handful, and a typo must not ask a basket for thousands. */
+export const ADD_ALL_MAX_QUANTITY: number = SHARED_CART_BOUNDS.maxQuantity;
+
+/**
+ * One line of an add-all that already knows WHAT to add: the item, the option the
+ * shopper chose (`code`, final — the sheet asked) and how many. `code: null` is a
+ * product that needs a size nobody gave (reported, never guessed); `soldOut` is a
+ * line nothing of which can be bought (counted as failed, never posted). Shop the
+ * Look's sheet and a shared basket's landing both end here.
+ */
+export interface ExplicitAddLine<T> {
+  item: T;
+  code: string | null;
+  quantity?: number;
+  soldOut?: boolean;
+}
+
+/**
+ * `addAllSequentially` for explicit lines. The quantity rides in ONE call
+ * (`add(item, code, quantity)` — the host's `addToCart` takes a quantity), bounded
+ * to `1..ADD_ALL_MAX_QUANTITY`; it used to be that many calls, one after another.
+ * A refusal is the line's, and is what it counts as.
+ */
+export async function addAllLines<T>(
+  lines: readonly ExplicitAddLine<T>[],
+  add: (item: T, code: string, quantity: number) => Promise<boolean>
+): Promise<AddAllOutcome> {
+  return addAllSequentially(
+    lines,
+    (line): AddAllLine => (line.soldOut ? { kind: 'failed' } : line.code ? { kind: 'add', code: line.code } : { kind: 'needs_size' }),
+    (line, code) => add(line.item, code, Math.min(ADD_ALL_MAX_QUANTITY, Math.max(1, Math.floor(line.quantity ?? 1) || 1)))
+  );
 }

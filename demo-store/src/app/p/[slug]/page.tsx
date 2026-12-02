@@ -29,16 +29,6 @@ export function generateMetadata({ params }: Props): Metadata {
   };
 }
 
-function deliveryWindow() {
-  const d = new Date();
-  const add = (n: number) => {
-    const x = new Date(d);
-    x.setDate(x.getDate() + n);
-    return x.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', weekday: 'short' });
-  };
-  return `${add(2)} - ${add(4)}`;
-}
-
 export default async function ProductPage({ params }: Props) {
   const base = getBySlug(params.slug);
   if (!base) notFound();
@@ -163,7 +153,9 @@ export default async function ProductPage({ params }: Props) {
             <div className="flex items-start gap-3 p-4">
               <Truck size={18} className="mt-0.5 shrink-0 text-accent" strokeWidth={1.6} />
               <div>
-                <p className="font-medium">Tahmini teslimat: {deliveryWindow()}</p>
+                {/* The delivery DATE is the Selwise bar's (the channel's calendar, cutoff and holidays): a second,
+                    fixed-offset estimate here said two different dates on one page. */}
+                <p className="font-medium">Hızlı kargo</p>
                 <p className="text-xs text-ink-muted">750 TL ve üzeri siparişlerde kargo ücretsiz.</p>
               </div>
             </div>

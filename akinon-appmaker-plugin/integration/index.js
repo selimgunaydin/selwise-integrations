@@ -26,7 +26,7 @@
 const SelwiseAnalytics = require('./analytics');
 const SelwiseRecommendation = require('./recommendation');
 const { screenUrl, screenPageType, screenRouteOf, SCREEN_URLS } = require('./screens.js');
-const { basketCart, cartKey } = require('./cart.js');
+const { basketCart, cartKey, basketLines } = require('./cart.js');
 const { markSurfaceAdd, consumeOwnSurfaceAdd, CLAIM_GRACE_MS } = require('./surface-add.js');
 const { productFacts, productKey } = require('./product.js');
 
@@ -188,7 +188,11 @@ class SelwisePlugin {
     // Subscribed now, recorded once the SDK is ready: the link that cold-
     // starts the app arrives before init resolves, and it is the one a push
     // or an e-mail campaign is credited by.
-    this.stopDeepLinks = subscribeDeepLinks((url) => this.recordDeepLink(url));
+    this.stopDeepLinks = subscribeDeepLinks((url) => {
+      this.recordDeepLink(url);
+      // A shared basket's link (`?sw_cart=`) puts its lines into this app's basket.
+      this.openSharedCart(url);
+    });
   }
 
   /**
@@ -363,6 +367,54 @@ class SelwisePlugin {
         log('deep link failed: ' + ((error && error.message) || error));
       }
     });
+  }
+
+  /**
+   * The basket's lines for a `share_cart` button — `{ code, quantity }`, the `pk` the app's own basket takes —
+   * or `null` when the basket is empty or a line cannot be read (never a partial list). The button asks this
+   * through `<SelwiseSurfaces shareCart>` (the plugin's `ui` entry fills it in).
+   */
+  sharedCartLines() {
+    return basketLines(basketState(requireStore()));
+  }
+
+  /**
+   * A link that opened the app may be a shared basket's (`https://<store>/?sw_cart=<key>`): the SDK reads the
+   * key, puts the lines into the app's own basket one after another (`addToCartFromSurface`, the same door a
+   * widget's button uses), records what the link did and answers what came of it — shown to the shopper as
+   * a native alert, in the SDK's own sentences (`sharedCartSummary`). A link that names no basket, or one
+   * this install already opened, does nothing. A size that is gone is reported as such: the app's own size
+   * sheet is the host's to offer, and the plugin never guesses one.
+   */
+  openSharedCart(url) {
+    if (!url || !this.ready) return;
+    void this.ready.then(async (ok) => {
+      if (!ok || !this.selwise || typeof this.selwise.openSharedCart !== 'function') return;
+      try {
+        const result = await this.selwise.openSharedCart(String(url), {
+          addToCart: (item) => this.addToCartDetailed({ id: item.surfaceId }, item.code, item.quantity, item.source || 'shared_cart'),
+        });
+        if (result) this.showSharedCartResult(result);
+      } catch (error) {
+        log('shared basket failed: ' + ((error && error.message) || error));
+      }
+    });
+  }
+
+  /** The result of an opened link, as a native alert (the app's own screen is the host's; this is the floor). */
+  showSharedCartResult(result) {
+    try {
+      // eslint-disable-next-line global-require
+      const { Alert } = require('react-native');
+      // eslint-disable-next-line global-require
+      const { sharedCartSummary } = require('@selwise/react-native');
+      if (!Alert || typeof Alert.alert !== 'function' || typeof sharedCartSummary !== 'function') return;
+      const summary = sharedCartSummary(result, this.config.locale);
+      const detail = summary.lines.map((line) => line.title + ' × ' + line.quantity + ': ' + line.stateText).join('\n');
+      Alert.alert(summary.title, detail ? summary.summary + '\n\n' + detail : summary.summary);
+    } catch (error) {
+      log('shared basket result could not be shown: ' + ((error && error.message) || error));
+    }
   }
 
   /**

@@ -19,7 +19,20 @@ export {
 } from './core/surfaces.js';
 export { normalizeCartInput, withCartSignals } from './core/cart.js';
 export { normalizeProductInput } from './core/product.js';
-export { readDeepLinkAttribution, MESSAGE_ATTRIBUTION_PARAM } from './core/deep-link.js';
+export { readDeepLinkAttribution, readSharedCartKey, MESSAGE_ATTRIBUTION_PARAM } from './core/deep-link.js';
+export {
+  SharedCartOpened,
+  addSharedCartLines,
+  sharedCartSummary,
+  type SharedCartSummary,
+  sharedCartKeyOfSource,
+  type SharedCartAnswer,
+  type SharedCartAnswerLine,
+  type SharedCartHost,
+  type SharedCartLineOutcome,
+  type SharedCartLineState,
+  type SharedCartOpenResult,
+} from './core/shared-cart.js';
 export { goalStepsCrossed } from './core/goal-bar.js';
 /**
  * The strips of a screen — which ones the visitor's A/B arm draws and what is in
@@ -47,6 +60,8 @@ export {
   normalizeSegmentIds,
 } from './core/eligibility.js';
 export { normalizeRemoteConfig } from './core/remote-config.js';
+/** The product finder, React-free: the channel's finders and one shopper's run (what `<SelwiseFinder>` runs on). */
+export { FinderRun, placementOffered, readFinders, type AppFinder, type AppFinderPlacement, type FinderRunState } from './core/finder.js';
 export { ScenarioSeenStore, normalizeScenarioInbox } from './core/scenario-inbox.js';
 export {
   EnrichmentCache,
@@ -63,7 +78,9 @@ export { evaluateTargeting, evaluatePageTargeting, matchUrlPattern } from './ven
 /**
  * Where a `countdown_timer` counts to right now, as epoch ms: its fixed
  * `endDate`, or — with `countdownMode: 'daily_cutoff'` — the next time the
- * STORE's clock reads `dailyCutoff` (rolling over to tomorrow once passed).
+ * STORE's clock reads `dailyCutoff` (rolling over to tomorrow once passed), or —
+ * with `countdownMode: 'channel_calendar'` — the next cutoff of the channel's
+ * delivery calendar (pass `Selwise.deliveryCalendar()` as the third argument).
  * Call it on every tick; the browser widget and the dashboard use the same one.
  */
 export {
@@ -73,6 +90,20 @@ export {
   nextDailyCutoff,
   parseDailyCutoff,
 } from './vendor/dynamic-content.js';
+/**
+ * The channel's delivery calendar and the one function that answers it: whether an
+ * order placed now leaves today, the time left to order, the day it leaves and the
+ * window it arrives in. `Selwise.deliveryCalendar()` is the calendar; with
+ * `countdownMode: 'channel_calendar'`, `countdownTarget(content, now, calendar)` counts to it.
+ */
+export {
+  deliveryPlaceholderValues,
+  deliveryPromise,
+  isFastDelivery,
+  normalizeDeliveryCalendar,
+  type DeliveryCalendar,
+  type DeliveryPromise,
+} from './vendor/delivery.js';
 export { SelwiseApiError } from './types.js';
 
 export type {

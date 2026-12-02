@@ -70,7 +70,13 @@ export const CAMPAIGN_SHARED_CONTENT_FIELDS = [
   'minCount',
   'productId',
   'collectPhone',
+  'collectWhatsApp',
   'states',
+  // A game's prizes and the switches that decide who may play and what it asks first: a phone
+  // that played for other prizes, or without the e-mail the desktop asks for, would be a second game.
+  'slices',
+  'requireEmail',
+  'allowWithoutConsent',
 ] as const;
 
 /**

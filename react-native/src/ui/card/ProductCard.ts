@@ -1,6 +1,7 @@
 import { cloneElement, createElement as h, isValidElement, memo, useEffect, useState, type ReactElement, type ReactNode } from 'react';
 import { cardPickId, nodePickId } from '../pick-ids.js';
 import { Image, Pressable, Text, View } from 'react-native';
+import { ownValue } from '../../vendor/own-value.js';
 import { shopperString } from '../../vendor/shopper-strings.js';
 import {
   badgeText,
@@ -9,6 +10,7 @@ import {
   nodeIsVisible,
   planSwatches,
   priceReading,
+  lowestPriceCaption,
   ratingReading,
   textNodeText,
   CARD_ACTIONS,
@@ -71,10 +73,15 @@ function token(env: CardEnv, name: string, literal: string): string {
   return typeof raw === 'string' && raw.trim() ? raw.trim() : literal;
 }
 
-function priceText(env: CardEnv, product: SelwiseProduct, variant: unknown): string {
+function priceText(env: CardEnv, product: SelwiseProduct, variant: unknown, props?: Record<string, unknown>): string {
   const reading = priceReading(typeof variant === 'string' ? variant : undefined, product);
   if (!reading) return '';
-  return reading.kind === 'text' ? reading.text : formatMoney(reading.amount, env.currency || product.currency, env.locale);
+  if (reading.kind === 'text') return reading.text;
+  const amount = formatMoney(reading.amount, env.currency || product.currency, env.locale);
+  // The lowest price says what it is, in the shopper's language, as the web card does.
+  return reading.caption === 'lowest30'
+    ? `${lowestPriceCaption(props, shopperString('card.lowestPrice30d', env.language))}: ${amount}`
+    : amount;
 }
 
 /** The shades row. A shade is its own product: tapping one shows it on the card. */
@@ -82,8 +89,8 @@ function Swatches(props: { node: CardNodeLike; view: CardView; box: Record<strin
   const { node, view, box } = props;
   const plan = planSwatches(node.props, view.product);
   if (!plan) return null;
-  const size = SWATCH_SIZE[String(node.props?.['size'])] ?? SWATCH_SIZE['md']!;
-  const fontSize = SWATCH_FONT[String(node.props?.['size'])] ?? SWATCH_FONT['md']!;
+  const size = ownValue(SWATCH_SIZE, node.props?.['size'], SWATCH_SIZE['md']!);
+  const fontSize = ownValue(SWATCH_FONT, node.props?.['size'], SWATCH_FONT['md']!);
   const square = node.props?.['shape'] === 'square';
   const radius = square ? 3 : size;
   const ring = token(view.env, '--selwise-text', '#111111');
@@ -274,7 +281,7 @@ function drawNode(node: CardNodeLike, view: CardView, text: TextInherit, parent:
         : h(View, { key, style: box }, body);
     }
     case 'price': {
-      const words = priceText(env, product, node.props?.['variant']);
+      const words = priceText(env, product, node.props?.['variant'], node.props);
       if (!words) return null;
       const t = textStyleOf(node, text, env.ctx);
       // One line, whatever the merchant set: a price that wraps splits its NUMBER

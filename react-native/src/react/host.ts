@@ -32,6 +32,13 @@ export interface SelwiseHost {
    */
   navigate?(target: SelwiseNavigationTarget): boolean | void | Promise<boolean | void>;
   /**
+   * Put text on the system clipboard. React Native core has no clipboard, so the app hands over its
+   * own (`Clipboard.setString` of `@react-native-clipboard/clipboard`, `expo-clipboard`'s
+   * `setStringAsync`). A coupon code drawn in a campaign is copied by tapping it when this is given;
+   * without it the code is selectable text and nothing claims to copy.
+   */
+  copyText?(text: string): void | boolean | Promise<void | boolean>;
+  /**
    * Adds a product to the app's own basket — the one its own buttons fill.
    * Called by the merchant's `custom` widgets today and by product cards that
    * carry an add-to-cart. Resolve `{ success: false }` when the basket refused.
@@ -163,6 +170,7 @@ export type SelwiseNavigationSource =
   | 'newsletter'
   | 'recommendation'
   | 'search'
+  | 'finder'
   | 'enrichment';
 
 /** What `addToCart` is asked to add. */
@@ -172,7 +180,7 @@ export interface SelwiseCartItem {
   /** At least 1. */
   quantity: number;
   /** What asked for the add, so the app can attribute it. */
-  source: 'custom_widget' | 'recommendation' | 'search';
+  source: 'custom_widget' | 'recommendation' | 'search' | 'shared_cart' | 'size_advisor' | 'finder';
   /** The campaign, or the recommendation widget, behind it. */
   surfaceId?: string;
   /** The product, when a card asked and the SDK has it. */

@@ -115,6 +115,37 @@ describe('a drawn part says which part it is', () => {
     expect(picks(renderer.root)).toEqual(expect.arrayContaining(['selwise-pick:card:results', 'selwise-pick:button:cart']));
   });
 
+  const drawGame = (kind: 'spin_wheel' | 'scratch_card' | 'gift_box') => {
+    const surface = normalizeSurface(
+      {
+        id: 'g',
+        type: kind,
+        contentJson: {
+          title: 'Oyna',
+          text: 'Şansını dene',
+          playButtonText: 'Çevir',
+          slices: [
+            { id: 's1', label: '%10', color: '#0f766e' },
+            { id: 's2', label: '%20', color: '#f59e0b' },
+          ],
+        },
+        stylesJson: {},
+        placementConfigJson: { position: 'center' },
+      },
+      'campaign',
+    )!;
+    return drawElement(
+      h(renderers.Game as never, {
+        surface,
+        kind,
+        locale: 'tr',
+        onPlay: async () => ({ kind: 'failed' }),
+        onResultPress: () => undefined,
+        onDismiss: () => undefined,
+      } as never),
+    );
+  };
+
   /**
    * Every campaign type the app draws, with the parts the website's preview lets a
    * merchant click, as the ids they carry here. `custom` is the merchant's own
@@ -133,6 +164,21 @@ describe('a drawn part says which part it is', () => {
     exit_intent_popup: {
       ids: ['container', 'title:title', 'text:text', 'image:imageUrl', 'button:buttonText', 'close'],
       draw: () => draw('exit_intent_popup', { title: 't', text: 'x', buttonText: 'Git', imageUrl: 'https://img.test/a.png' }, renderers.SurfaceCard),
+    },
+    share_cart: {
+      ids: ['button:buttonText', 'text:text'],
+      draw: () =>
+        drawElement(
+          h(renderers.ShareCart as never, {
+            surface: normalizeSurface(
+              { id: 'sc', type: 'share_cart', contentJson: { buttonText: 'Paylaş', text: 'Aynı ürünler' }, stylesJson: {}, placementConfigJson: {} },
+              'campaign',
+            )!,
+            locale: 'tr',
+            onShare: async () => 'shared',
+            onDismiss: () => undefined,
+          } as never),
+        ),
     },
     slide_in: {
       ids: ['container', 'title:title', 'text:text', 'image:imageUrl', 'button:buttonText', 'close'],
@@ -177,13 +223,13 @@ describe('a drawn part says which part it is', () => {
       },
     },
     newsletter: {
-      ids: ['container', 'title:title', 'text:placeholder', 'text:phonePlaceholder', 'text:smsConsentText', 'text:privacyNoticeText', 'button:buttonText', 'close'],
+      ids: ['container', 'title:title', 'text:placeholder', 'text:phonePlaceholder', 'text:smsConsentText', 'text:whatsappConsentText', 'text:privacyNoticeText', 'button:buttonText', 'close'],
       draw: () => {
         const surface = normalizeSurface(
           {
             id: 'n',
             type: 'newsletter',
-            contentJson: { title: 'Bülten', buttonText: 'Abone ol', collectPhone: true, privacyNoticeUrl: 'https://shop.test/gizlilik' },
+            contentJson: { title: 'Bülten', buttonText: 'Abone ol', collectPhone: true, collectWhatsApp: true, privacyNoticeUrl: 'https://shop.test/gizlilik' },
             stylesJson: {},
             placementConfigJson: { selector: '[data-selwise-slot="home-top"]' },
           },
@@ -194,6 +240,10 @@ describe('a drawn part says which part it is', () => {
         );
       },
     },
+    // The three games: the card's parts plus the stage each one draws.
+    spin_wheel: { ids: ['container', 'title:title', 'text:text', 'container:wheel', 'button:buttonText', 'close'], draw: () => drawGame('spin_wheel') },
+    scratch_card: { ids: ['container', 'title:title', 'text:text', 'container:scratch', 'button:buttonText', 'close'], draw: () => drawGame('scratch_card') },
+    gift_box: { ids: ['container', 'title:title', 'text:text', 'container:giftbox', 'button:buttonText', 'close'], draw: () => drawGame('gift_box') },
     product_view_count: { ids: ['text:template'], draw: () => drawCounter('product_view_count') },
     cart_count: { ids: ['text:template'], draw: () => drawCounter('cart_count') },
   };

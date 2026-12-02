@@ -32,6 +32,8 @@
  * rounded to our dictionary.
  */
 
+import { ownValue } from './own-value.js';
+
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 const RGB = /^rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(?:,\s*(?:0|1|0?\.\d+)\s*)?\)$/i;
 
@@ -211,12 +213,14 @@ export function resolveSwatchColor(name: unknown): string | null {
 
   const first = trimmed.split(/\s*[/|,+&]\s*|\s+-\s+/)[0] ?? trimmed;
   const folded = foldColorName(first);
-  if (NAMED_COLORS[folded]) return NAMED_COLORS[folded];
+  const named = ownValue(NAMED_COLORS, folded);
+  if (named) return named;
 
   const words = folded.split(' ');
   for (let length = words.length - 1; length >= 1; length -= 1) {
     const tail = words.slice(words.length - length).join(' ');
-    if (NAMED_COLORS[tail]) return NAMED_COLORS[tail];
+    const tailNamed = ownValue(NAMED_COLORS, tail);
+    if (tailNamed) return tailNamed;
   }
   return null;
 }

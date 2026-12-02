@@ -4,6 +4,8 @@ import {
   resolveCampaignContent,
   typeSupportsContentStates,
   type DynamicCart,
+  type DynamicCoupon,
+  type DynamicDelivery,
   type DynamicFormat,
   type DynamicProduct,
 } from '../vendor/dynamic-content.js';
@@ -420,6 +422,10 @@ export interface SurfaceContentContext {
   /** The product on screen, from the host — unknown on any other screen. */
   product?: DynamicProduct | null;
   format: DynamicFormat;
+  /** The channel's delivery calendar and the moment to read it at; absent means the channel states none. */
+  delivery?: DynamicDelivery | null;
+  /** The code each surface that says `{coupon.code}` claimed for this shopper, by surface id (`CouponClaims`). */
+  coupons?: Readonly<Record<string, DynamicCoupon>>;
 }
 
 /**
@@ -466,14 +472,26 @@ export function resolveSurfaceContent(
     const resolved = resolveCampaignContent(
       content,
       context.behavior,
-      { cart: context.cart, product: context.product ?? null },
+      {
+        cart: context.cart,
+        product: context.product ?? null,
+        coupon: context.coupons?.[surface.id] ?? null,
+        delivery: context.delivery ?? null,
+      },
       context.format
     );
     if (resolved.hidden) return null;
     content = resolved.content;
     stateId = resolved.stateId;
   } else if (surface.type !== 'goal_bar') {
-    const filled = fillContentPlaceholders(content, context.cart, context.format, context.product ?? null);
+    const filled = fillContentPlaceholders(
+      content,
+      context.cart,
+      context.format,
+      context.product ?? null,
+      context.coupons?.[surface.id] ?? null,
+      context.delivery ?? null
+    );
     if (filled.unfillable) return null;
     content = filled.content;
   }

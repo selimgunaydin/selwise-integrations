@@ -3301,6 +3301,462 @@
         "x-selwise-playground": false
       }
     },
+    "/public/sites/{siteKey}/coupons/claim": {
+      "post": {
+        "operationId": "PublicCouponsController_claim",
+        "summary": "Take the coupon code a campaign offers, as its surface is shown (nothing is remembered about the shopper)",
+        "parameters": [
+          {
+            "name": "siteKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The channel key (Channels → Channel Overview → Channel Key). It names the channel and is not a secret."
+          },
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "description": "The visitor's language (`tr`, `en`…), matched to the account's languages; the default language otherwise.",
+            "schema": {}
+          },
+          {
+            "name": "x-selwise-dry-run",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Authenticate and validate as the real call, then answer `{ dryRun: true, valid: true, request }` WITHOUT running the operation: nothing is written, recorded or queued. On an operation without dry-run support the header is a 400 (`DRY_RUN_UNSUPPORTED`), never a real write."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicCouponClaimDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CouponClaimResponseSchema"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many codes taken from this campaign (per address or in total). Try again later."
+          },
+          "4XX": {
+            "description": "400 invalid input · 402 module not in the contract · 403 channel not verified, origin not allowed, key invalid or out of scope · 404 unknown channel key · 429 rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "503 pool exhausted or maintenance · 504 not finished in 30 seconds. Retry with backoff.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "public"
+        ],
+        "security": [
+          {
+            "channelApiKey": []
+          }
+        ],
+        "x-selwise-tier": "widget",
+        "x-selwise-auth": "site",
+        "x-selwise-scope": "mobile_write",
+        "x-selwise-dry-run": true,
+        "x-selwise-playground": false
+      }
+    },
+    "/public/sites/{siteKey}/games/{campaignId}/play": {
+      "post": {
+        "operationId": "PublicGamesController_play",
+        "summary": "Play a game campaign: the server picks the prize and claims its code (nobody is remembered)",
+        "parameters": [
+          {
+            "name": "siteKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The channel key (Channels → Channel Overview → Channel Key). It names the channel and is not a secret."
+          },
+          {
+            "name": "campaignId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "description": "The visitor's language (`tr`, `en`…), matched to the account's languages; the default language otherwise.",
+            "schema": {}
+          },
+          {
+            "name": "x-selwise-dry-run",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Authenticate and validate as the real call, then answer `{ dryRun: true, valid: true, request }` WITHOUT running the operation: nothing is written, recorded or queued. On an operation without dry-run support the header is a 400 (`DRY_RUN_UNSUPPORTED`), never a real write."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicGamePlayDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GamePlayResponseSchema"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "400 invalid input · 402 module not in the contract · 403 channel not verified, origin not allowed, key invalid or out of scope · 404 unknown channel key · 429 rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "503 pool exhausted or maintenance · 504 not finished in 30 seconds. Retry with backoff.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "public"
+        ],
+        "security": [
+          {
+            "channelApiKey": []
+          }
+        ],
+        "x-selwise-tier": "widget",
+        "x-selwise-auth": "site",
+        "x-selwise-scope": "mobile_write",
+        "x-selwise-dry-run": true,
+        "x-selwise-playground": false
+      }
+    },
+    "/public/sites/{siteKey}/shared-carts": {
+      "post": {
+        "operationId": "PublicSharedCartsController_create",
+        "summary": "Turn a basket into a short link (lines only; no visitor, price or coupon)",
+        "parameters": [
+          {
+            "name": "siteKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The channel key (Channels → Channel Overview → Channel Key). It names the channel and is not a secret."
+          },
+          {
+            "name": "x-selwise-dry-run",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Authenticate and validate as the real call, then answer `{ dryRun: true, valid: true, request }` WITHOUT running the operation: nothing is written, recorded or queued. On an operation without dry-run support the header is a 400 (`DRY_RUN_UNSUPPORTED`), never a real write."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PublicSharedCartCreateDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedCartCreateResponseSchema"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "400 invalid input · 402 module not in the contract · 403 channel not verified, origin not allowed, key invalid or out of scope · 404 unknown channel key · 429 rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "503 pool exhausted or maintenance · 504 not finished in 30 seconds. Retry with backoff.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "public"
+        ],
+        "security": [
+          {
+            "channelApiKey": []
+          }
+        ],
+        "x-selwise-tier": "widget",
+        "x-selwise-auth": "site",
+        "x-selwise-scope": "mobile_write",
+        "x-selwise-dry-run": true,
+        "x-selwise-playground": false
+      }
+    },
+    "/public/sites/{siteKey}/shared-carts/{key}": {
+      "get": {
+        "operationId": "PublicSharedCartsController_read",
+        "summary": "A shared basket's lines, with the catalogue's current stock and options for them",
+        "parameters": [
+          {
+            "name": "siteKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The channel key (Channels → Channel Overview → Channel Key). It names the channel and is not a secret."
+          },
+          {
+            "name": "key",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "description": "The visitor's language (`tr`, `en`…), matched to the account's languages; the default language otherwise.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedCartReadResponseSchema"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "400 invalid input · 402 module not in the contract · 403 channel not verified, origin not allowed, key invalid or out of scope · 404 unknown channel key · 429 rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "503 pool exhausted or maintenance · 504 not finished in 30 seconds. Retry with backoff.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "public"
+        ],
+        "security": [
+          {
+            "channelApiKey": []
+          }
+        ],
+        "x-selwise-tier": "widget",
+        "x-selwise-auth": "site",
+        "x-selwise-scope": "mobile_read",
+        "x-selwise-playground": false
+      }
+    },
+    "/public/sites/{siteKey}/finders/{finderId}/step": {
+      "post": {
+        "operationId": "PublicFindersController_step",
+        "summary": "Take one step of a product finder: start, open, answer, skip, back, show results, remove a chip, hide or find similar products, relax",
+        "parameters": [
+          {
+            "name": "siteKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The channel key (Channels → Channel Overview → Channel Key). It names the channel and is not a secret."
+          },
+          {
+            "name": "finderId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "description": "The visitor's language (`tr`, `en`…), matched to the account's languages; the default language otherwise.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "x-selwise-dry-run",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "1"
+              ]
+            },
+            "description": "Authenticate and validate as the real call, then answer `{ dryRun: true, valid: true, request }` WITHOUT running the operation: nothing is written, recorded or queued. On an operation without dry-run support the header is a 400 (`DRY_RUN_UNSUPPORTED`), never a real write."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FinderStepBody"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FinderStepResponseSchema"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "400 invalid input · 402 module not in the contract · 403 channel not verified, origin not allowed, key invalid or out of scope · 404 unknown channel key · 429 rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "503 pool exhausted or maintenance · 504 not finished in 30 seconds. Retry with backoff.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "public"
+        ],
+        "security": [
+          {
+            "channelApiKey": []
+          }
+        ],
+        "x-selwise-tier": "widget",
+        "x-selwise-auth": "site",
+        "x-selwise-scope": "mobile_write",
+        "x-selwise-dry-run": true,
+        "x-selwise-playground": false
+      }
+    },
     "/public/sites/{siteKey}/scenarios/inbox": {
       "get": {
         "operationId": "PublicScenarioInboxController_list",
@@ -3797,6 +4253,91 @@
       }
     },
     "/public/messaging/{siteKey}/{providerId}/events": {
+      "get": {
+        "operationId": "MessagingPublicController_verifyWebhook",
+        "summary": "WhatsApp webhook verification handshake (Meta)",
+        "parameters": [
+          {
+            "name": "siteKey",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "providerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "hub.mode",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "hub.verify_token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "hub.challenge",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The `hub.challenge`, echoed, when the verify token matches.",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "4XX": {
+            "description": "400 invalid input · 404 not found · 429 rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "503 pool exhausted or maintenance · 504 not finished in 30 seconds. Retry with backoff.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "messaging-public"
+        ],
+        "security": [],
+        "x-selwise-tier": "widget",
+        "x-selwise-auth": "none",
+        "x-selwise-playground": false
+      },
       "post": {
         "operationId": "MessagingPublicController_events",
         "summary": "Delivery events from a messaging provider",
@@ -4265,6 +4806,86 @@
         "x-selwise-auth": "token",
         "x-selwise-playground": false
       }
+    },
+    "/public/sites/{siteKey}/size-chart": {
+      "get": {
+        "operationId": "PublicSizeChartsController_getSizeChart",
+        "summary": "The size chart that serves one product, with the product’s sizes and stock",
+        "parameters": [
+          {
+            "name": "siteKey",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The channel key (Channels → Channel Overview → Channel Key). It names the channel and is not a secret."
+          },
+          {
+            "name": "code",
+            "required": true,
+            "in": "query",
+            "description": "The product code the page prints (item code, SKU, cart code or an option’s code).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lang",
+            "required": false,
+            "in": "query",
+            "description": "The visitor's language (`tr`, `en`…), matched to the account's languages; the default language otherwise.",
+            "schema": {}
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SizeChartResponseSchema"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "The account's plan does not include guided selling (`MODULE_NOT_ENTITLED`). A client reads `sizeAdvisor.enabled` from `/config` first and does not call this when it is off."
+          },
+          "4XX": {
+            "description": "400 invalid input · 402 module not in the contract · 403 channel not verified, origin not allowed, key invalid or out of scope · 404 unknown channel key · 429 rate limit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "5XX": {
+            "description": "503 pool exhausted or maintenance · 504 not finished in 30 seconds. Retry with backoff.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "public"
+        ],
+        "security": [
+          {
+            "channelApiKey": []
+          }
+        ],
+        "x-selwise-tier": "widget",
+        "x-selwise-auth": "site",
+        "x-selwise-scope": "mobile_read",
+        "x-selwise-playground": false
+      }
     }
   },
   "components": {
@@ -4606,6 +5227,14 @@
             "type": "string",
             "nullable": true,
             "example": "TRY"
+          },
+          "delivery": {
+            "description": "The delivery calendar `{delivery.*}` and the channel-calendar countdown read; absent when the channel states none.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ConfigDeliveryCalendar"
+              }
+            ]
           }
         },
         "required": [
@@ -4631,6 +5260,92 @@
         "required": [
           "percent",
           "channelId"
+        ]
+      },
+      "ConfigDeliveryCalendar": {
+        "type": "object",
+        "properties": {
+          "cutoff": {
+            "type": "string",
+            "example": "14:00",
+            "description": "Orders up to this time on the store clock ship the same day (HH:MM)."
+          },
+          "timeZone": {
+            "type": "string",
+            "example": "Europe/Istanbul",
+            "description": "The store time zone the cutoff and the days are read in."
+          },
+          "workingDays": {
+            "example": [
+              1,
+              2,
+              3,
+              4,
+              5
+            ],
+            "description": "ISO weekdays the store ships on, Monday 1 … Sunday 7.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "holidays": {
+            "example": [
+              "2026-12-31"
+            ],
+            "description": "Days (YYYY-MM-DD) nothing ships or arrives.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "earlyCutoffs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string"
+                },
+                "cutoff": {
+                  "type": "string"
+                }
+              }
+            },
+            "example": [
+              {
+                "date": "2026-12-30",
+                "cutoff": "11:00"
+              }
+            ],
+            "description": "Days (YYYY-MM-DD) the warehouse closes early: on such a day the cutoff is this time (HH:MM)."
+          },
+          "transitMinDays": {
+            "type": "number",
+            "example": 1,
+            "description": "The carrier's shortest range after the ship day, in working days."
+          },
+          "transitMaxDays": {
+            "type": "number",
+            "example": 3,
+            "description": "The carrier's longest range after the ship day, in working days."
+          },
+          "fastDeliveryMaxDays": {
+            "type": "number",
+            "nullable": true,
+            "example": 1,
+            "description": "A product prepared within this many days is fast delivery; null names no threshold."
+          }
+        },
+        "required": [
+          "cutoff",
+          "timeZone",
+          "workingDays",
+          "holidays",
+          "earlyCutoffs",
+          "transitMinDays",
+          "transitMaxDays",
+          "fastDeliveryMaxDays"
         ]
       },
       "ConfigEnrichment": {
@@ -4687,6 +5402,38 @@
           "available"
         ]
       },
+      "ConfigNotDelivered": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "description": "The campaign type that was left out (`share_cart`, or a game)."
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "platform",
+              "pool_exhausted"
+            ],
+            "description": "Why: `platform` — the channel's platform cannot read a basket and confirm an add, so a share-basket button is not sent; `pool_exhausted` — a game none of whose prizes can give a code right now is not sent."
+          },
+          "platform": {
+            "type": "string",
+            "nullable": true,
+            "description": "The platform the decision judged; null when the channel declares none."
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "reason",
+          "platform"
+        ]
+      },
       "ConfigOnsite": {
         "type": "object",
         "properties": {
@@ -4739,6 +5486,13 @@
               "$ref": "#/components/schemas/PublicCampaign"
             }
           },
+          "notDelivered": {
+            "description": "Campaigns the channel owns and was NOT sent, with the reason, so `Selwise.explain()` can answer for a surface the page never received.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ConfigNotDelivered"
+            }
+          },
           "widgets": {
             "type": "array",
             "items": {},
@@ -4759,6 +5513,17 @@
           },
           "enrichment": {
             "$ref": "#/components/schemas/ConfigEnrichment"
+          },
+          "finders": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "description": "The channel's LIVE product finders and where each is offered: `{ id, version, title, placements[{ id, kind: \"inline\" | \"button\" | \"floating\", selector?, label? }] }`. Empty without the `guided_selling` module. Only what the widget needs to decide whether to fetch the finder's chunk; questions and cards come from `POST …/finders/{finderId}/step`."
+          },
+          "sizeAdvisor": {
+            "$ref": "#/components/schemas/ConfigSizeAdvisor"
           },
           "onsite": {
             "$ref": "#/components/schemas/ConfigOnsite"
@@ -4790,11 +5555,14 @@
           "channel",
           "controlGroup",
           "campaigns",
+          "notDelivered",
           "widgets",
           "recommendations",
           "tracking",
           "search",
           "enrichment",
+          "finders",
+          "sizeAdvisor",
           "onsite",
           "prehide",
           "scenarios",
@@ -4828,6 +5596,69 @@
         "required": [
           "enabled",
           "isTestMode"
+        ]
+      },
+      "ConfigSizeAdvisor": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "The \"Find my size\" button is on for this channel: the account holds guided selling, the channel switched it on, a selector is set and at least one size chart exists. A client does not ask for a chart when this is false."
+          },
+          "selector": {
+            "type": "string",
+            "nullable": true,
+            "description": "CSS selector of the store’s own size picker; the button goes beside it."
+          },
+          "fallbackSelectors": {
+            "description": "Selectors tried in order when `selector` finds nothing.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "position": {
+            "type": "string",
+            "enum": [
+              "after",
+              "before",
+              "append",
+              "prepend"
+            ],
+            "description": "Where the button goes relative to the element: beside it (`before` / `after`) or inside it (`prepend` first child, `append` last)."
+          },
+          "look": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The button's and the window's look: `{ button: {…}, dialog: {…} }`, an absent key being the default. The fields are `SIZE_ADVISOR_FIELDS` (kind, colours, radius, font size, shadow, width, animation …); a colour is a literal or a brand token (`brand`, `brand-text`, `surface`, `text`)."
+          },
+          "devices": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "A partial layer over `look` below 768px: `{ mobile: { button, dialog } }`."
+          },
+          "texts": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "The merchant's own words (`button`, `title`, `intro`, `submit`, `add`), in the language the request asked for; a missing key is the widget's own phrase."
+          },
+          "cartScript": {
+            "type": "string",
+            "nullable": true,
+            "description": "The channel's own basket script for \"add this size\" on a `custom` platform; `null` otherwise."
+          }
+        },
+        "required": [
+          "enabled",
+          "selector",
+          "fallbackSelectors",
+          "position",
+          "look",
+          "devices",
+          "texts",
+          "cartScript"
         ]
       },
       "ConfigWebPush": {
@@ -4974,6 +5805,53 @@
           "received",
           "processed",
           "results"
+        ]
+      },
+      "CouponClaimResponseSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "claimed",
+              "exhausted",
+              "unavailable"
+            ],
+            "description": "`claimed`: `code` is the shopper’s. `exhausted`: the pool has nothing left (`exhaustedText` is the merchant’s own words for it). `unavailable`: the pool is off, outside its window or not this campaign’s; nothing is to be said."
+          },
+          "code": {
+            "type": "string",
+            "nullable": true
+          },
+          "expiresAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "When the code stops being valid; null for no end."
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "description": "What the merchant wrote about the code, in the visitor’s language."
+          },
+          "exhaustedText": {
+            "type": "string",
+            "nullable": true,
+            "description": "Shown where the code would be when the pool is out, in the visitor’s language."
+          },
+          "remaining": {
+            "type": "number",
+            "nullable": true,
+            "description": "Codes a unique pool still holds after this claim. Sent only to a campaign whose words say `{coupon.remaining}`; null for any other and for a pool with a shared code."
+          }
+        },
+        "required": [
+          "status",
+          "code",
+          "expiresAt",
+          "description",
+          "exhaustedText",
+          "remaining"
         ]
       },
       "DataLayerSettings": {
@@ -5351,6 +6229,267 @@
           "reason"
         ]
       },
+      "FinderBudgetBody": {
+        "type": "object",
+        "properties": {
+          "min": {
+            "type": "number",
+            "description": "The lowest price the shopper accepts."
+          },
+          "max": {
+            "type": "number",
+            "description": "The highest price the shopper accepts."
+          }
+        }
+      },
+      "FinderStepBody": {
+        "type": "object",
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "start",
+              "open",
+              "answer",
+              "skip",
+              "back",
+              "show",
+              "reset",
+              "remove",
+              "exclude",
+              "similar",
+              "relax",
+              "view",
+              "more"
+            ],
+            "description": "What the shopper did."
+          },
+          "sessionId": {
+            "type": "string",
+            "description": "The session the previous response returned. Absent only with `start`."
+          },
+          "openingId": {
+            "type": "string",
+            "description": "`open`: the opening button's id."
+          },
+          "pageProduct": {
+            "type": "string",
+            "description": "`start`: the code of the product the shopper is on; a finder with category branches opens the branch holding it."
+          },
+          "question": {
+            "type": "string",
+            "description": "`answer`, `skip`, `remove`, `relax`: the question's id."
+          },
+          "values": {
+            "description": "`answer` (choice questions) and `remove`: the facet values, as the options carried them.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "budget": {
+            "description": "`answer` on a budget question.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/FinderBudgetBody"
+              }
+            ]
+          },
+          "unit": {
+            "type": "string",
+            "description": "`exclude` / `similar`: the card's `unit`."
+          },
+          "relax": {
+            "type": "string",
+            "enum": [
+              "remove",
+              "widen"
+            ],
+            "description": "`relax`: drop the condition, or widen a budget by one step."
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "FinderStepResponseSchema": {
+        "type": "object",
+        "properties": {
+          "sessionId": {
+            "type": "string",
+            "description": "The session. Send it with every later action; it names no visitor and expires 30 minutes after the last step."
+          },
+          "finderId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "number",
+            "description": "The published version the session is bound to; a publish in the middle of a quiz does not change it."
+          },
+          "step": {
+            "type": "number",
+            "description": "Actions taken in the session so far (at most 50)."
+          },
+          "phase": {
+            "type": "string",
+            "enum": [
+              "opening",
+              "question",
+              "results",
+              "no_match"
+            ],
+            "description": "`opening`: pick one of `opening`. `question`: ask `question`. `results`: draw `products`. `no_match`: nothing is left; offer `relaxations`."
+          },
+          "candidates": {
+            "type": "number",
+            "description": "Products (model + colour) still in play."
+          },
+          "opening": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "description": "`opening` phase: `{ id, label }` buttons; `label` is the shopper's language."
+          },
+          "question": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "`question` phase: `{ id, facet, type, label, skippable, multiple, options[], budget? }`. An option is `{ value, label, count, selected, swatch?, group?, image? }` (`image`: the merchant's picture for the option, when they gave one); for a hard facet `count` is what is left after choosing it and never zero, for a soft facet it is how many candidates carry the value. A budget question carries `budget: { currency, ranges[{ min?, max?, count, selected }], min, max }`."
+          },
+          "selections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "description": "What the shopper chose so far, as chips: `{ question, facet, label, values[], budget? }`."
+          },
+          "progress": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "`{ answered, limit }` — questions asked and the most that will be."
+          },
+          "autoSkipped": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "description": "Questions the finder skipped by itself: `{ question, reason }`, reason `coverage`, `dominant`, `single_option` or `no_values`."
+          },
+          "products": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "description": "`results` phase: cards, best first. `{ unit, product, reasons[], size? }`: `product` is a recommendation strip's product (the same card draws it), `reasons` are structured lines (`kind` `match` ✓, `inferred` ≈, `miss` ✗, `unknown` –) the client words, `size` the shopper's size row ( `variantCode` is what the basket takes). Send `unit` back with `exclude` or `similar`."
+          },
+          "total": {
+            "type": "number",
+            "description": "`results` phase: how many candidates there were before the card limit."
+          },
+          "productCard": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": true,
+            "description": "`results` phase: the channel's default product card, in the shape a recommendation strip's `productCard` has; `null` when the channel has none (draw a plain card). Draw every `product` with it."
+          },
+          "relaxations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true
+            },
+            "description": "`no_match` phase: `{ question, action: \"remove\" | \"widen\", label, count }`, most products first. The finder never relaxes on its own."
+          },
+          "canShowResults": {
+            "type": "boolean",
+            "description": "Whether \"Show results\" does anything (there is at least one candidate)."
+          },
+          "canGoBack": {
+            "type": "boolean",
+            "description": "Whether \"Back\" does anything."
+          },
+          "canShowMore": {
+            "type": "boolean",
+            "description": "`results` phase: more candidates than cards, and room for another page — send `action: \"more\"` to show one `result.count` more."
+          },
+          "currency": {
+            "type": "string",
+            "nullable": true,
+            "description": "The catalogue's currency, for budget words."
+          },
+          "listUrl": {
+            "type": "string",
+            "nullable": true,
+            "description": "The storefront list page for \"Show all in the store\", when the channel gave one."
+          },
+          "error": {
+            "type": "string",
+            "description": "Present only when the request could not be answered (a bot, or a finder that is off)."
+          }
+        },
+        "required": [
+          "sessionId",
+          "finderId",
+          "version",
+          "step",
+          "phase",
+          "candidates",
+          "selections",
+          "progress",
+          "autoSkipped",
+          "canShowResults",
+          "canGoBack",
+          "currency"
+        ]
+      },
+      "GamePlayResponseSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "won",
+              "exhausted",
+              "unavailable",
+              "consent_required",
+              "email_required"
+            ],
+            "description": "`won`: `sliceId` is the prize the server chose and `code` the shopper’s. `exhausted`: every prize’s pool is out; nothing is awarded. `unavailable`: the campaign is not a live game. `consent_required`: the shopper did not allow measurement and the campaign does not play without it. `email_required`: the game asks for an e-mail address and the request carried none the sign-up could take."
+          },
+          "sliceId": {
+            "type": "string",
+            "nullable": true,
+            "description": "The prize’s id in the campaign’s delivered `slices`. The client animates to it."
+          },
+          "code": {
+            "type": "string",
+            "nullable": true
+          },
+          "expiresAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "When the code stops being valid; null for no end."
+          },
+          "description": {
+            "type": "string",
+            "nullable": true,
+            "description": "What the merchant wrote about the code, in the visitor’s language."
+          }
+        },
+        "required": [
+          "status",
+          "sliceId",
+          "code",
+          "expiresAt",
+          "description"
+        ]
+      },
       "GeoHint": {
         "type": "object",
         "properties": {
@@ -5512,7 +6651,8 @@
             "type": "string",
             "enum": [
               "email",
-              "phone"
+              "phone",
+              "whatsapp"
             ]
           },
           "value": {
@@ -5575,6 +6715,21 @@
             "type": "string",
             "description": "The currency `refundedTotal` is in. When sent, it must be the order currency.",
             "example": "TRY"
+          },
+          "trackingCode": {
+            "type": "string",
+            "description": "The parcel's tracking number, sent with the `shipped` status: a shipping notice can say it (`${custom.trackingCode}`). Used only in the notice that status starts; not stored.",
+            "maxLength": 64
+          },
+          "trackingUrl": {
+            "type": "string",
+            "description": "The carrier's tracking page for this parcel (`${custom.trackingUrl}`, e.g. a URL button's variable). https only.",
+            "maxLength": 500
+          },
+          "carrier": {
+            "type": "string",
+            "description": "The carrier's name (`${custom.carrier}`).",
+            "maxLength": 60
           }
         }
       },
@@ -5691,6 +6846,12 @@
             "nullable": true,
             "example": 249.9,
             "description": "Above `price` only on sale."
+          },
+          "lowestPrice30d": {
+            "type": "number",
+            "nullable": true,
+            "example": 219.9,
+            "description": "The lowest price of the 30 days before the discount: the merchant's own figure from the feed, else Selwise's price history. Present only while the product is on sale, when the value is known and the channel has not switched it off."
           },
           "stock": {
             "type": "number",
@@ -5880,6 +7041,52 @@
           "granted"
         ]
       },
+      "PublicCouponClaimDto": {
+        "type": "object",
+        "properties": {
+          "campaignId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The campaign whose content says `{coupon.code}`."
+          }
+        },
+        "required": [
+          "campaignId"
+        ]
+      },
+      "PublicGamePlayDto": {
+        "type": "object",
+        "properties": {
+          "consentSnapshot": {
+            "description": "The visitor's consent, as on an event batch. The game plays for a visitor who did not allow analytics only when the campaign allows it. Nothing identifies the shopper in the coupon ledger either way.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicConsentSnapshotDto"
+              }
+            ]
+          },
+          "visitorId": {
+            "type": "string",
+            "description": "The browser or app install id. Used only when analytics consent is granted, to tie the address's contact to the visitor."
+          },
+          "email": {
+            "type": "string",
+            "description": "The shopper's e-mail address. REQUIRED when the game asks for one (`requireEmail`). It must be a real address (markup is refused). It is kept as a contact with NO marketing permission unless `marketingConsent` is sent; the prize is not tied to it. Ignored by a game that does not ask."
+          },
+          "marketingConsent": {
+            "type": "boolean",
+            "description": "Send `true` ONLY when the shopper ticked the game's separate, unticked-by-default marketing box. Only then is a marketing permission recorded for the address (the newsletter permission flow: the evidence is the SERVER's copy of the box's wording, and the İYS filing). Playing, or giving an address, never records one; an absent or false value records none and does not touch a permission the address already holds."
+          },
+          "locale": {
+            "type": "string",
+            "description": "The shopper's language, kept with the address; the marketing box's wording is read in it."
+          },
+          "sourcePath": {
+            "type": "string",
+            "description": "The page the form was on, kept as the permission's evidence."
+          }
+        }
+      },
       "PublicOrderIngestBody": {
         "type": "object",
         "properties": {
@@ -5996,6 +7203,11 @@
             "items": {
               "$ref": "#/components/schemas/MarketingConsentEntryDto"
             }
+          },
+          "customerPhone": {
+            "type": "string",
+            "example": "+905321112233",
+            "description": "The mobile number the buyer gave for this order. It is how the order's shipping, delivery and refund notices reach them over WhatsApp (a transactional notice: it needs no marketing permission, only the information text at your checkout). Kept as a contact, never as plain text on the order, and only when the channel has an active WhatsApp connection."
           }
         },
         "required": [
@@ -6160,6 +7372,14 @@
             "type": "number",
             "nullable": true,
             "example": 25
+          },
+          "lowestPrice30d": {
+            "type": "number",
+            "description": "The lowest price of the 30 days before the discount. Present only while the product is on sale, when the value is known and the channel has not switched the display off."
+          },
+          "fastDelivery": {
+            "type": "boolean",
+            "description": "True when the product's preparation time is within the channel's fast-delivery threshold; absent otherwise (a product with no stated preparation time is never claimed)."
           },
           "imageUrl": {
             "type": "string",
@@ -6769,6 +7989,45 @@
           "code"
         ]
       },
+      "PublicSharedCartCreateDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "minItems": 1,
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicSharedCartLineDto"
+            }
+          },
+          "campaignId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The share-basket campaign whose button is being pressed. Used only when it is a live `share_cart` campaign of this channel — it is what makes the link's openings and additions that campaign's own results; any other value is ignored."
+          }
+        },
+        "required": [
+          "lines"
+        ]
+      },
+      "PublicSharedCartLineDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "What the STORE's own basket accepts for the line (Akinon's variant pk, Shopify's variant id, IdeaSoft's product id)."
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 99
+          }
+        },
+        "required": [
+          "code",
+          "quantity"
+        ]
+      },
       "PublicSignupConsentDto": {
         "type": "object",
         "properties": {
@@ -6849,7 +8108,7 @@
           },
           "phone": {
             "type": "string",
-            "description": "Subscriber phone number (E.164, e.g. +905321112233). Required when channels includes \"sms\".",
+            "description": "Subscriber phone number, as typed: with its country code (+905321112233) or, when the account has one country, in national format (0555 000 11 22). Required when channels includes \"sms\" or \"whatsapp\".",
             "maxLength": 32
           },
           "channels": {
@@ -6859,7 +8118,8 @@
               "type": "string",
               "enum": [
                 "email",
-                "sms"
+                "sms",
+                "whatsapp"
               ]
             }
           },
@@ -6942,6 +8202,74 @@
         },
         "required": [
           "email"
+        ]
+      },
+      "PublicSizeChartProductSchema": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "The product’s item code."
+          },
+          "category": {
+            "type": "string",
+            "nullable": true,
+            "description": "Its first category path, as the catalogue writes it."
+          }
+        },
+        "required": [
+          "code",
+          "category"
+        ]
+      },
+      "PublicSizeChartSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "system": {
+            "type": "string",
+            "description": "The size system the labels are written in (`letter`, `numeric`, `shoe_eu`…)."
+          },
+          "rows": {
+            "description": "In wearing order, smallest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SizeChartRowSchema"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "system",
+          "rows"
+        ]
+      },
+      "PublicSizeChartSizeSchema": {
+        "type": "object",
+        "properties": {
+          "size": {
+            "type": "string",
+            "description": "The feed’s own spelling of the size."
+          },
+          "variantCode": {
+            "type": "string",
+            "description": "The code the store’s basket accepts for this size."
+          },
+          "inStock": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "size",
+          "variantCode",
+          "inStock"
         ]
       },
       "PublicTrackEventItemDto": {
@@ -7140,6 +8468,10 @@
             "type": "string",
             "format": "date-time",
             "description": "`complementary` only: when stock was re-checked for this answer."
+          },
+          "shopLookMissing": {
+            "type": "number",
+            "description": "`shop_the_look` only: how many points were left out because their product is not in the catalogue."
           }
         },
         "required": [
@@ -7164,6 +8496,14 @@
           },
           "meta": {
             "$ref": "#/components/schemas/RecommendationProductsMeta"
+          },
+          "shopLook": {
+            "description": "A `shop_the_look` strip only: the boards (a picture and the points on it). Each point opens the entry of `products` whose `itemCode` it names; a point whose product left the catalogue is not listed.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ShopLookResponse"
+              }
+            ]
           },
           "liveCartRequired": {
             "type": "boolean"
@@ -7851,6 +9191,15 @@
             "type": "number",
             "nullable": true
           },
+          "lowestPrice30d": {
+            "type": "number",
+            "nullable": true,
+            "description": "The lowest price of the 30 days before the discount, when known; absent when the channel switched the display off."
+          },
+          "fastDelivery": {
+            "type": "boolean",
+            "description": "True when the product's preparation time is within the channel's fast-delivery threshold; absent otherwise (a product with no stated preparation time is never claimed)."
+          },
           "currency": {
             "type": "string",
             "example": "TRY",
@@ -8145,6 +9494,258 @@
           "traits"
         ]
       },
+      "SharedCartCreateResponseSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "created",
+              "rate_limited",
+              "unavailable"
+            ],
+            "description": "`created`: `key` is the link’s. `rate_limited`: this channel has made too many links this hour — try again in a minute. `unavailable`: nothing was stored (a crawler, a broken key source) and nothing is to be said but that the link could not be made."
+          },
+          "key": {
+            "type": "string",
+            "nullable": true,
+            "description": "Ten characters; the link is `<store origin>/?sw_cart=<key>`."
+          },
+          "expiresAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time",
+            "description": "When the link stops working (30 days after it was made unless the campaign chose another validity)."
+          }
+        },
+        "required": [
+          "status",
+          "key",
+          "expiresAt"
+        ]
+      },
+      "SharedCartLineSchema": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "What the store’s basket took for the line when the link was made."
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "description": "The catalogue’s name for the product, in the visitor’s language; null for a code the catalogue does not know (nothing the sender wrote is shown)."
+          },
+          "imageUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "known": {
+            "type": "boolean",
+            "description": "False for a code the catalogue does not know; the add is still worth trying."
+          },
+          "inStock": {
+            "type": "boolean",
+            "nullable": true,
+            "description": "Whether the line’s own option is in stock now; null when the catalogue does not know it."
+          },
+          "options": {
+            "description": "The product’s options when it has more than one (to choose a size again); empty otherwise.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SharedCartOptionSchema"
+            }
+          }
+        },
+        "required": [
+          "code",
+          "quantity",
+          "title",
+          "imageUrl",
+          "known",
+          "inStock",
+          "options"
+        ]
+      },
+      "SharedCartOptionSchema": {
+        "type": "object",
+        "properties": {
+          "variantCode": {
+            "type": "string",
+            "description": "The code the store’s basket takes for THIS option."
+          },
+          "sku": {
+            "type": "string",
+            "nullable": true
+          },
+          "size": {
+            "type": "string",
+            "nullable": true
+          },
+          "color": {
+            "type": "string",
+            "nullable": true
+          },
+          "price": {
+            "type": "number",
+            "nullable": true
+          },
+          "stock": {
+            "type": "number",
+            "nullable": true
+          },
+          "inStock": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "variantCode",
+          "sku",
+          "size",
+          "color",
+          "price",
+          "stock",
+          "inStock"
+        ]
+      },
+      "SharedCartReadResponseSchema": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "found",
+              "expired",
+              "unknown"
+            ],
+            "description": "`found`: `lines` is the basket. `expired`: the link ran out (say so kindly). `unknown`: no such link."
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SharedCartLineSchema"
+            }
+          },
+          "expiresAt": {
+            "type": "string",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "campaignId": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid",
+            "description": "The share-basket campaign whose button made the link; the opener’s events are recorded under it. Null for a link made from the merchant’s own code."
+          }
+        },
+        "required": [
+          "status",
+          "lines",
+          "expiresAt",
+          "campaignId"
+        ]
+      },
+      "ShopLookBoardSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "imageUrl": {
+            "type": "string",
+            "description": "The picture. It is drawn whole, never cropped."
+          },
+          "width": {
+            "type": "number",
+            "description": "The picture's natural width in pixels."
+          },
+          "height": {
+            "type": "number",
+            "description": "The picture's natural height in pixels."
+          },
+          "alt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Alternative text in the requested language."
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "description": "The board's heading in the requested language (also the name its region is announced with); null = none."
+          },
+          "hotspots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShopLookHotspotSchema"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "imageUrl",
+          "width",
+          "height",
+          "alt",
+          "title",
+          "hotspots"
+        ]
+      },
+      "ShopLookHotspotSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Unique on its board."
+          },
+          "x": {
+            "type": "number",
+            "description": "Fraction of the picture width, 0-1."
+          },
+          "y": {
+            "type": "number",
+            "description": "Fraction of the picture height, 0-1."
+          },
+          "label": {
+            "type": "string",
+            "nullable": true,
+            "description": "The popover caption in the requested language; null = the product title."
+          },
+          "itemCode": {
+            "type": "string",
+            "description": "The `itemCode` of the entry of `products` this point opens."
+          }
+        },
+        "required": [
+          "id",
+          "x",
+          "y",
+          "label",
+          "itemCode"
+        ]
+      },
+      "ShopLookResponse": {
+        "type": "object",
+        "properties": {
+          "boards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShopLookBoardSchema"
+            }
+          },
+          "style": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "How the boards are drawn: the point's size, shape, colour and animation, the popover's mode and width, the board's size and the pager. Sparse (an absent key is the default); `mobile` holds the phone's own values."
+          }
+        },
+        "required": [
+          "boards",
+          "style"
+        ]
+      },
       "SignupConsentResult": {
         "type": "object",
         "properties": {
@@ -8167,6 +9768,106 @@
           "success",
           "email",
           "sms"
+        ]
+      },
+      "SizeChartResponseSchema": {
+        "type": "object",
+        "properties": {
+          "chart": {
+            "nullable": true,
+            "description": "`null` when no chart serves the product: draw nothing.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicSizeChartSchema"
+              }
+            ]
+          },
+          "fit": {
+            "type": "string",
+            "enum": [
+              "slim",
+              "regular",
+              "oversize"
+            ],
+            "nullable": true,
+            "description": "The product’s cut: the merchant’s rule for its code, else what the feed states, else a category rule or the default; `null` when nothing says."
+          },
+          "sizes": {
+            "description": "The sizes the product is sold in, with stock.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicSizeChartSizeSchema"
+            }
+          },
+          "product": {
+            "nullable": true,
+            "description": "The product the answer is for; `null` when no chart serves it. Name it in the events you report (`productItemCode`, never a measurement).",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PublicSizeChartProductSchema"
+              }
+            ]
+          }
+        },
+        "required": [
+          "chart",
+          "fit",
+          "sizes",
+          "product"
+        ]
+      },
+      "SizeChartRowSchema": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string",
+            "description": "The size, spelled in the chart’s system (\"M\", \"42\", \"6Y\")."
+          },
+          "heightCm": {
+            "description": "Height range in cm, `[min, max]`.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "weightKg": {
+            "description": "Weight range in kg.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "chestCm": {
+            "description": "Chest range in cm.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "waistCm": {
+            "description": "Waist range in cm.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "hipCm": {
+            "description": "Hip range in cm.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          },
+          "footCm": {
+            "description": "Foot length range in cm.",
+            "type": "array",
+            "items": {
+              "type": "number"
+            }
+          }
+        },
+        "required": [
+          "label"
         ]
       },
       "SsrEnrichmentResponseSchema": {
@@ -8305,6 +10006,14 @@
             "type": "string",
             "nullable": true,
             "description": "The code the basket accepts when it is not `itemCode`."
+          },
+          "lowestPrice30d": {
+            "type": "number",
+            "description": "The lowest price of the 30 days before the discount. Present only while the product is on sale, when the value is known and the channel has not switched the display off."
+          },
+          "fastDelivery": {
+            "type": "boolean",
+            "description": "True when the product's preparation time is within the channel's fast-delivery threshold; absent otherwise."
           }
         },
         "required": [

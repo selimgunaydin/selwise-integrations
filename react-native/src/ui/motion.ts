@@ -22,14 +22,15 @@ const EDGES: readonly string[] = ['bottom', 'right', 'left'];
  *
  * - The slide-in comes in from the edge its position names (`right`, `left`,
  *   `bottom`).
- * - The popup follows its `animation` style (`none`, `fade`, `scale`, `slide` —
+ * - The popup (and each game, which is one) follows its `animation` style (`none`, `fade`, `scale`, `slide` —
  *   the last rises from the bottom, the web's `selwise-slide-up`); the web's
  *   default is `scale`.
  * - A newsletter, centred, fades in; one the merchant put at the bottom rises.
  */
 export function entranceOf(type: string, position: string, styles: unknown): Entrance {
   if (type === 'slide_in') return { kind: 'slide', from: EDGES.includes(position) ? (position as Edge) : 'right' };
-  if (type === 'exit_intent_popup') {
+  // The three games are popups with the same `animation` key (and the same default, scale).
+  if (type === 'exit_intent_popup' || type === 'spin_wheel' || type === 'scratch_card' || type === 'gift_box') {
     const chosen = styles && typeof styles === 'object' ? (styles as Record<string, unknown>)['animation'] : undefined;
     if (chosen === 'none') return { kind: 'none' };
     if (chosen === 'fade') return { kind: 'fade' };

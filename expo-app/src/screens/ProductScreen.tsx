@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Image, Pressable, ScrollView, Text, View } from 'react-native';
-import { SelwiseEnrichment, SelwiseSlot } from '@selwise/react-native/ui';
+import { SelwiseEnrichment, SelwiseSizeAdvisor, SelwiseSlot } from '@selwise/react-native/ui';
 import type { SelwiseProduct } from '@selwise/react-native';
 import { formatPrice, selwise } from '../selwise';
 import { useIsFavourite, favourites } from '../favourites';
@@ -37,6 +37,8 @@ export function ProductScreen({ product }: { product: SelwiseProduct }) {
         {product.brand ? <Text style={styles.brand}>{product.brand.toUpperCase()}</Text> : null}
         <Text style={{ fontSize: 22, fontWeight: '600', color: colors.ink }}>{product.title}</Text>
         <Text style={{ fontSize: 18, marginVertical: 8 }}>{formatPrice(product.price, product.currency)}</Text>
+        {/* "Bedenimi bul": drawn only when the channel switched it on (Rehberli satış → Ayarlar) and a chart serves this product. */}
+        <SelwiseSizeAdvisor sku={product.itemCode} />
         <View style={{ gap: 8 }}>
           <Button label="Sepete ekle" onPress={() => add(product)} />
           <Button

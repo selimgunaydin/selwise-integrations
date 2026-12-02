@@ -458,6 +458,23 @@ caption each card with `label` (its `look` view). Every other strategy sends
 `null`. The SDK passes the field through and draws nothing itself — the
 `displayType` the merchant picked is in `widget.displayType`.
 
+### Shop the Look strips: `shopLook`
+
+A strip on the `shop_the_look` strategy is a picture the merchant marked with
+points. `RecommendationStrip` draws it: the picture whole (never cropped), each
+point at the same fraction of the picture as on the web, the point's product card
+in a bottom sheet, and — when your `host.addToCart` exists — an "add all" button
+that asks the sizes of every product with options in ONE sheet, then adds each line
+with its chosen code, one after another. Each add is reported as its own
+`add_to_cart`, the press as `cart_add_all`, and a point's tap as a `product_click`
+with `boardId` and `hotspotId`.
+
+If you build the strip yourself, the boards arrive in the products answer:
+`getRecommendationProducts(id)` returns `shopLook: { boards: [{ id, imageUrl, width,
+height, alt, hotspots: [{ id, x, y, label, itemCode }] }] }`, where `x` and `y` are
+fractions (0-1) of the picture and `itemCode` names the entry of `products` the
+point opens. A point whose product left the catalogue is not listed.
+
 ### Variants and sizes
 
 A product arrives with its options when the feed has them: `variants` (each with
@@ -550,14 +567,20 @@ no allowance and records no impression.
 `{cart.total}` and `{cart.itemCount}` in a campaign's words are filled from the
 cart you set with `setCart()`. The product values — `{product.title}`,
 `{product.price}`, `{product.originalPrice}`, `{product.discountAmount}`,
-`{product.discountRate}`, `{product.stock}` — are filled from the product a
-product screen passes in the context:
+`{product.discountRate}`, `{product.stock}`, `{product.lowestPrice30d}` — are
+filled from the product a product screen passes in the context:
 
 ```ts
 await selwise.getSurfaces('app://product', {
-  product: { title, price, originalPrice /* before a discount */, stock, currency },
+  product: {
+    title, price, originalPrice /* before a discount */, stock, currency,
+    lowestPrice30d /* lowest price of the 30 days before the discount, if you have it */,
+  },
 });
 ```
+
+`{product.lowestPrice30d}` is said only while the product is on sale and the
+value is above zero; never pass a figure you did not measure.
 
 A value that cannot be said — no measured cart, no product on this screen, an
 original price not above the price (not on sale), a zero or unknown stock —
@@ -697,19 +720,38 @@ for (const step of goalStepsCrossed(previousView, nextView)) {
   with only an id, pass `threshold` (that step's `at`) and `metric` too.
 - It is not a click and earns no revenue credit.
 
-### Countdowns: fixed date or daily cutoff
+### Countdowns: fixed date, daily cutoff or the channel's calendar
 
-A `countdown_timer` counts to a fixed `endDate`, or — with
-`countdownMode: 'daily_cutoff'` — to the next time the STORE's clock reads
+A `countdown_timer` counts to a fixed `endDate`; with
+`countdownMode: 'daily_cutoff'` to the next time the STORE's clock reads
 `dailyCutoff` ("orders before 14:00 ship today"), rolling over to tomorrow once
-it passes. Ask for the target on every tick; a target read once ends the
-countdown for good at the first cutoff:
+it passes; or with `countdownMode: 'channel_calendar'` to the next cutoff of the
+channel's delivery calendar (the dashboard's Channel settings), which skips the
+weekend and the store's holidays. Ask for the target on every tick; a target
+read once ends the countdown for good at the first cutoff:
 
 ```javascript
 import { countdownTarget } from '@selwise/react-native';
 
-const target = countdownTarget(surface.content, Date.now()); // epoch ms, or null → draw nothing
+// The calendar is only read by `channel_calendar`; the other modes ignore it.
+const calendar = selwise.deliveryCalendar(); // the channel's calendar, or null
+const target = countdownTarget(surface.content, Date.now(), calendar); // epoch ms, or null → draw nothing
 ```
+
+With no calendar a `channel_calendar` countdown has nothing to count to (`null`).
+
+### Delivery words: `{delivery.countdown}`, `{delivery.shipDay}`, `{delivery.estimate}`
+
+A campaign sentence may say the channel's delivery promise. `getSurfaces()`
+fills the three values at the moment of the call, in the visitor's language
+(`"4 sa 0 dk"`, `"yarın"`, `"26–30 Kasım"`), from the channel's calendar; a
+channel with no calendar makes the sentence unsayable (the surface is not
+handed over, never raw braces). The words move with the clock, so
+`SelwiseSurfaces` asks again every half minute while any surface says one
+(`selwise.sayingDelivery()` tells you if you draw your own). `deliveryPromise(now,
+calendar)` answers the same question for your own screens: whether an order placed
+now leaves today, the time left, the day it leaves and the arrival window. A product
+the API judges within the channel's fast-delivery limit carries `fastDelivery: true`.
 
 ### Conflict resolution
 
@@ -1112,6 +1154,8 @@ selwise.setCart({ total, itemCount, currency });                        // on ev
 | `<RecommendationStrip strip />` | One strip you loaded yourself with `selwise.strips`. |
 | `<SelwiseSearchPanel />` | The whole search screen, drawn from the merchant's search settings (see [Search](#search)). |
 | `<SelwiseSearch query submitted? />` | A results list: the app keeps its own input and screen. With `submitted` it follows a merchant's redirect rules, pages as it is scrolled and reports the tap. |
+| `<SelwiseSizeAdvisor sku />` | A "Find my size" button and window for a product screen: mount it beside your own size picker (see [Size advisor](#size-advisor)). It draws nothing until the channel switched it on and a size chart serves the product. |
+| `<SelwiseFinder variant? finderId? />` | The product finder: a starter card, a button or a launcher, and the full-screen flow behind it (see [Product finder](#product-finder)). It draws nothing until the channel has a live finder. |
 | `<SelwiseEnrichment code slot />` | A named block of the merchant's content for a product. On a screen known not to be a product screen its point is not reported as missing. |
 
 `renderItem` on the strips and on search draws your own card;
@@ -1191,6 +1235,10 @@ nothing, as on the web). If your own code also sends a `wishlist` event for the
 same tap, send it from one place only.
 
 ### What a strip draws
+
+Mount ONE of the two on a screen, not both: `<RecommendationStrips />` draws every strip of the
+screen (each point's winner, in one place) and `<SelwiseSlot />` draws the strips sent to its own
+point, so a screen that mounts both draws a strip twice.
 
 `<RecommendationStrips />` and `<SelwiseSlot />` draw a strip as the merchant
 designed it: the heading and subheading, the container (background, padding,
@@ -1293,6 +1341,37 @@ await selwise.trackOrder({
 `currency` is optional because omitting it beats guessing — the server falls back
 to the site's configured currency, and a hardcoded default would file a Polish
 order in Turkish lira on a multi-market storefront.
+
+### A shared basket: `openSharedCart` and `shareCart`
+
+A shopper can send their basket as a short link (`?sw_cart=<key>`). Opened in
+the app, the same products go into the opener's basket with the same
+quantities:
+
+```ts
+Linking.addEventListener('url', async ({ url }) => {
+  const result = await selwise.openSharedCart(url, {
+    addToCart: ({ code, quantity }) => basket.add(code, quantity), // { success: boolean }
+    chooseOptions: (lines) => askSizes(lines), // optional: lines whose size is gone
+  });
+  if (result) showSummary(result); // { status, requested, added, soldOut, needsSize, failed, lines }
+});
+
+const shared = await selwise.shareCart(basket.lines, { baseUrl: 'https://m.myshop.com' });
+if (shared.status === 'created') await Share.share({ message: shared.url });
+```
+
+`addToCart` is called once per line with its real quantity, one line after
+another. A line the catalogue calls sold out is not sent; a line whose size is
+gone but whose product has other sizes in stock is offered through
+`chooseOptions` once, after everything else (without it, or when it resolves
+`null`, the line is `needsSize` — a size is never guessed). `openSharedCart`
+resolves `null` for an argument that is not a shared-basket link and for a
+link this install already opened (a re-render is one landing). Nothing is
+stored on the device; `shared_cart_opened` and `shared_cart_added` are
+marketing events, adding to the shopper's own basket asks no consent. A link
+lasts 30 days. Lines are `{ code, quantity, title? }` where `code` is what the
+app's basket takes; nothing about the shopper is sent.
 
 ### Links that open the app: `trackDeepLink` (since 1.4.0)
 
@@ -1548,7 +1627,7 @@ everything behind it forever.
 | `getSearchSettings()`, `getSearchState()` | `Promise<SearchSettings \| null>`, `Promise<SearchResolution>` | The merchant's search settings as this visitor draws them (phone layer and A/B arm applied), and why there are none (`off`, `test`, `unknown`). |
 | `getSearchSuggestions({ query? }?)` | `Promise<SearchSuggestionSections>` | Recent searches, popular searches, categories and products, in the merchant's order and limits. |
 | `getRecentSearches(max?)`, `removeRecentSearch(term)`, `clearRecentSearches()` | `Promise<string[]>`, `Promise<void>`, `Promise<void>` | This device's recent searches (kept only with the visitor's consent). |
-| `subscribeNewsletter(email, extra?)` | `Promise<void>` | Signs up and records `user_signup`. |
+| `subscribeNewsletter(email, extra?)` | `Promise<{ success: boolean }>` | Signs up and records `user_signup`. A phone number is sent only with the shopper's own tick for a channel: `extra.smsConsent` for texts, `extra.whatsappConsent` for WhatsApp, each on its own (typing a number is not consent). |
 | `getEnrichment(code, slots, signal?)` | `Promise<EnrichmentResult>` | The merchant's markup for a product, in named slots. |
 | `enrichmentForSlot(result, slot)` | `EnrichmentItem[]` | One slot's rules, in stacking order. |
 | `getEnrichmentSlots()` | `string[]` | Every placement key a live rule carries. |
@@ -1583,7 +1662,7 @@ everything behind it forever.
 ### Components — `@selwise/react-native/ui`
 
 `SelwiseSurfaces`, `SelwiseDebugOverlay`, `SelwiseSlot`, `RecommendationStrip`, `RecommendationStrips`,
-`SelwiseSearchPanel`, `SelwiseSearch`, `SelwiseEnrichment`, `useNavigate`, `classifyLink`, the types
+`SelwiseSearchPanel`, `SelwiseSearch`, `SelwiseEnrichment`, `SelwiseFinder`, `useSelwiseFinders`, `useNavigate`, `classifyLink`, the types
 `SelwiseHost`, `SelwiseNavigationTarget`, `SelwiseCartItem` and
 `SelwiseCartResult`, and for an app writing its own renderer `renderers` (one
 per surface type), `styleUtils` (a merchant's `stylesJson` as React Native
@@ -1620,7 +1699,84 @@ styles), `triggerUtils`, `countdownUtils`, `slotUtils` and `enrichmentUtils`.
 
 ---
 
+## Size advisor
+
+`<SelwiseSizeAdvisor sku={product.sku} />` draws a "Find my size" button and, when it is pressed, a window that asks
+for the measurements the merchant's size chart uses (height and weight for a T-shirt chart, foot length for shoes) and
+says the size. It is the app's counterpart of the button on the merchant's website and runs the same rule, so the same
+measurements give the same size and the same sentences in both.
+
+```tsx
+import { SelwiseSizeAdvisor } from '@selwise/react-native/ui';
+
+<SelwiseSizeAdvisor sku={product.sku} onAdded={(size) => analytics.log('size_added', size)} />
+```
+
+- **Nothing to configure in the app.** The merchant switches it on for the channel and keeps the size charts in the
+  dashboard. Until then, for a product no chart serves, or one with fewer than two sizes, the component draws nothing and
+  makes no request.
+- **The measurements never leave the phone.** The advice is computed on the device and is not stored: closing the window
+  forgets them. The two events it reports, `size_advice_shown` and `size_advice_added`, carry the advised size, the
+  confidence, whether it is in stock and the chart's id, never a measurement, and are held back until the visitor has
+  allowed analytics.
+- **Add this size.** The window offers it only when you gave `host.addToCart`. It adds the advised size, or the closest
+  size in stock when that one is sold out, with the code your basket accepts for that size (`source: 'size_advisor'`).
+  The size has to be one of the product's catalogue sizes: the chart's labels are matched to the sizes the feed carries
+  ("M", "4 - M" and "Medium" are the same size).
+- Words come in Turkish, English and Polish; any other language reads English.
+
+
+## Product finder
+
+`<SelwiseFinder />` is the app's counterpart of the storefront's product finder: a few button questions, then the store's
+own products with a line saying why each was picked. The questions, their order, the counts beside the options and the
+cards all come from the merchant's finder in the dashboard (Guided selling → Finders); the app draws them natively, on the
+very wire format and the very decisions the website uses, so a finder behaves the same in both.
+
+```tsx
+import { SelwiseFinder } from '@selwise/react-native/ui';
+
+<SelwiseFinder />                                   // a card: the title and a Start button
+<SelwiseFinder variant="button" />                  // one button
+<SelwiseFinder variant="floating" />                // a launcher over the screen (mount it once, at the root)
+<SelwiseFinder variant="none" open={open} onClose={() => setOpen(false)} />  // your own button opens it
+```
+
+- **Nothing to configure in the app.** Until the channel has a live finder the component draws nothing and makes no
+  request. `finderId` picks one when there are several; without it the first live finder (the first whose placement is
+  offered on the current screen's page kind, when the dashboard limited it) is used. `useSelwiseFinders()` lists them.
+- **Where it goes is yours.** A website's finder is placed with a CSS selector; an app has none, so the three kinds of
+  placement the dashboard offers are the three `variant`s above, drawn where you mounted the component. A placement limited
+  to page kinds (`pageTypes`) is offered only on screens you named with `setScreen(url, { pageType })`.
+- **Result cards are the channel's product card**, drawn like a strip's. "Add to cart" calls `host.addToCart` with
+  `source: 'finder'`; when the shopper picked a size, the stocked row's own basket code is added, with no question. Without
+  `host.addToCart` a card opens the product. The heart is `host.toggleWishlist`, as everywhere else.
+- **What is reported** (entity `finder`): `finder_started`, `finder_answered` (which question, never the answer),
+  `finder_results`, `finder_no_match`, `product_click`, `add_to_cart` and an `impression` when the entry point is drawn.
+  They are held back until the visitor has allowed analytics, like every event.
+- **Nothing about the answers is stored on the phone.** The session lives on the server for 30 minutes under a random id
+  held in memory; closing the panel and opening it again starts over.
+- Words come in Turkish, English and Polish; any other language reads English.
+
+
 ## Release notes
+
+### 2.0.2
+
+- **A product finder opens the branch of the product on screen.** `<SelwiseFinder>` sends the code `Selwise.setProduct`
+  last set (`itemCode`) when a session starts, so a finder with a shoe branch and a shirt branch opens the shirt
+  questions on a shirt's screen, as the web does. Nothing to change in your code.
+- **A shared-basket link is read the way it was written.** A key followed by punctuation, an emoji or an invisible
+  character (what a chat app or a sentence puts behind a link) is still the key; a value that is a longer word is not.
+  The basket's share message puts the link on its own line, or where the text says `{link}`, and the share sheet is
+  handed one text (no separate `url`).
+- **"Reduce motion" is followed in the games.** The prize wheel stands on the drawn prize, the gift box is simply open
+  and the confetti is skipped when the system setting is on.
+- **The size advisor says "added to cart"** to a screen reader when it closes after an add.
+- **Number input:** `+90 0532 …` (country code with the trunk zero) is read as `+90 532 …`.
+- **Size charts** report overlapping and gapped ranges, a measure only some rows give and a scope of genders alone.
+
+Nothing you call was removed or renamed.
 
 ### 2.0.1
 

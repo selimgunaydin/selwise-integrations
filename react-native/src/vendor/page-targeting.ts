@@ -512,10 +512,28 @@ export function matchUrlPattern(url: string, pattern: string): boolean {
     const regexPattern = lowerPattern
       .replace(/[.+?^${}()|[\]\\]/g, '\\$&')
       .replace(/\*/g, '.*');
-    return new RegExp(`^${regexPattern}$`).test(lowerUrl);
+    // A pattern that starts with `/` names a PATH ("/kampanya/*", "/qa-oyun*"): it is anchored to the page's
+    // path (and its query only when the pattern itself names one), not to the whole address, because the
+    // address begins with a scheme and a host that such a pattern never mentions — "/qa-oyun*" matched no
+    // page at all. A pattern that says a host (`https://…`, `*.example.com/…`) keeps matching the whole
+    // address. (The head bootstrap's pre-hide plan still reads such a pattern against the whole address:
+    // `compilePrehidePattern`; it only decides what is hidden before the first paint.)
+    const subject = lowerPattern.startsWith('/') ? pathOf(lowerUrl, lowerPattern.includes('?')) : lowerUrl;
+    return new RegExp(`^${regexPattern}$`).test(subject);
   }
 
   return lowerUrl === lowerPattern || lowerUrl.includes(lowerPattern);
+}
+
+/** `/path` (with `?query` when asked) of an absolute address; the input itself when it is not one (an app screen, a bare path). */
+function pathOf(url: string, withQuery: boolean): string {
+  try {
+    const parsed = new URL(url);
+    return withQuery ? `${parsed.pathname}${parsed.search}` : parsed.pathname;
+  } catch {
+    // error-surface: not an absolute address — it is already a path
+    return url;
+  }
 }
 
 /**

@@ -139,12 +139,13 @@ describe('no pressable is drawn inside another', () => {
     }
   });
 
-  it('the newsletter, in a point and as a window, with its phone consent line and privacy link', () => {
+  it('the newsletter, in a point and as a window, with its phone consent lines and privacy link', () => {
     const content = {
       title: 'Bülten',
       text: 'Fırsatlar',
       buttonText: 'Abone ol',
       collectPhone: true,
+      collectWhatsApp: true,
       privacyNoticeUrl: 'https://shop.test/gizlilik',
       imageUrl: 'https://img.test/a.png',
     };

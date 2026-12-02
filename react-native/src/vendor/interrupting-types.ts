@@ -33,7 +33,16 @@
  * the page, and a newsletter card placed at a selector draws inline — the cap
  * default is a starting value the merchant sees and can switch off.
  */
-export const INTERRUPTING_CAMPAIGN_TYPES = ['exit_intent_popup', 'slide_in', 'newsletter'] as const;
+export const INTERRUPTING_CAMPAIGN_TYPES = [
+  'exit_intent_popup',
+  'slide_in',
+  'newsletter',
+  // The three games open as a window over the page, like a popup, and take the
+  // popup's trigger fields without defaulting to one.
+  'spin_wheel',
+  'scratch_card',
+  'gift_box',
+] as const;
 
 /**
  * Spellings an app screen's surface may carry for a popup that are not

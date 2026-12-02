@@ -32,6 +32,8 @@ export const world = {
   /** What `/product-metrics/*` answers: viewers of the product, and baskets holding it. `null` answers a 500. */
   metrics: { view: 0, cart: 0 } as { view: number | null; cart: number | null },
   config: {} as Record<string, unknown>,
+  /** What `POST /shared-carts` answers. */
+  sharedCart: { status: 'created', key: 'abcdefghjk', expiresAt: '2026-12-25T00:00:00.000Z' } as Record<string, unknown>,
 };
 
 export function resetWorld(): void {
@@ -42,6 +44,7 @@ export function resetWorld(): void {
   world.holdNewsletter = null;
   world.metrics = { view: 0, cart: 0 };
   world.config = {};
+  world.sharedCart = { status: 'created', key: 'abcdefghjk', expiresAt: '2026-12-25T00:00:00.000Z' };
   controls.reset();
   installFetch();
 }
@@ -61,6 +64,8 @@ function installFetch(): void {
       const value = href.includes('/cart-count') ? world.metrics.cart : world.metrics.view;
       if (value === null) return { ok: false, status: 500, text: async () => '{}' } as unknown as Response;
       payload = { count: value };
+    } else if (href.includes('/shared-carts')) {
+      payload = world.sharedCart;
     } else if (href.includes('/newsletter')) {
       if (world.holdNewsletter) await world.holdNewsletter;
       payload = world.newsletterAnswer;

@@ -103,6 +103,17 @@ export const APP_NOT_SHOWN_REASONS = {
   count_unavailable: 'runtime',
   /** A counter's product is unknown: the screen named none and the counter names none. */
   product_unresolved: 'runtime',
+  /**
+   * A game's every prize is out of stock: the play answered "exhausted" (or the delivery
+   * already left the game out). The merchant's fix is a pool with codes left.
+   */
+  pool_exhausted: 'runtime',
+  /**
+   * A share-basket button on a channel whose platform cannot confirm an add (web), or in an app
+   * whose host hands the SDK no basket lines (`SelwiseHost.getCartLines`): nothing is shared that
+   * cannot be put back.
+   */
+  platform: 'runtime',
   /** A popup, slide-in or window is waiting for its trigger: armed is not shown, and not a failure. */
   trigger_armed: 'runtime',
 

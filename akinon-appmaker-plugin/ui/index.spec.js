@@ -38,8 +38,32 @@ afterEach(() => {
 
 describe('the SDK components', () => {
   it('are the same ones a plain React Native app mounts', () => {
-    expect(ui.SelwiseSurfaces).toBe('SdkSurfaces');
     expect(ui.SelwiseSearch).toBe('SdkSearch');
+  });
+});
+
+describe('SelwiseSurfaces', () => {
+  it('is the SDK\'s overlay, with the app\'s basket and the shop\'s address filled in for a share-basket button', () => {
+    const storefront = jest.spyOn(plugin, 'storefrontUrl').mockReturnValue('https://shop.test');
+    const lines = jest.spyOn(plugin, 'sharedCartLines').mockReturnValue([{ code: '7', quantity: 2 }]);
+    const element = ui.SelwiseSurfaces({ renderers: {} });
+    expect(element.type).toBe('SdkSurfaces');
+    expect(element.props.renderers).toEqual({});
+    expect(element.props.shareCart.baseUrl).toBe('https://shop.test');
+    expect(element.props.shareCart.getLines()).toEqual([{ code: '7', quantity: 2 }]);
+    // What the app passes wins, member by member.
+    const own = ui.SelwiseSurfaces({ shareCart: { baseUrl: 'https://m.shop.test', getLines: () => [] } });
+    expect(own.props.shareCart.baseUrl).toBe('https://m.shop.test');
+    expect(own.props.shareCart.getLines()).toEqual([]);
+    storefront.mockRestore();
+    lines.mockRestore();
+  });
+
+  it('passes the props through untouched when the plugin knows no shop address', () => {
+    jest.spyOn(plugin, 'storefrontUrl').mockReturnValue('');
+    const props = { renderers: {} };
+    expect(ui.SelwiseSurfaces(props).props).toBe(props);
+    plugin.storefrontUrl.mockRestore();
   });
 });
 

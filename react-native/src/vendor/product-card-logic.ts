@@ -60,6 +60,10 @@ export interface CardLogicProduct {
   price?: number;
   originalPrice?: number | null;
   discountRate?: number | null;
+  /** The lowest price of the 30 days before the discount; read only while the product is on sale. */
+  lowestPrice30d?: number | null;
+  /** The API's verdict that the product is within the channel's fast-delivery threshold (`isFastDelivery`). */
+  fastDelivery?: boolean | null;
   inStock?: boolean;
   rating?: number | null;
   reviewCount?: number | null;
@@ -127,9 +131,12 @@ export function derivedFlags(product: CardLogicProduct): Record<string, boolean>
   const price = typeof product.price === 'number' ? product.price : 0;
   const original = typeof product.originalPrice === 'number' ? product.originalPrice : undefined;
   const discounted = original !== undefined && original > price && original > 0;
+  const lowest = typeof product.lowestPrice30d === 'number' ? product.lowestPrice30d : 0;
 
   return {
     isOnSale: discounted,
+    hasLowestPrice30d: discounted && Number.isFinite(lowest) && lowest > 0,
+    fastDelivery: product.fastDelivery === true,
     hasDiscount: discounted || Number(product.discountRate ?? 0) > 0,
     hasOriginalPrice: original !== undefined && original > 0,
     isOutOfStock: product.inStock === false,
@@ -234,10 +241,16 @@ export function discountLabel(product: CardLogicProduct): string {
 /**
  * What a `price` node reads, as a number the caller prints: `current` (what it
  * costs), `original` (the struck price, only while the product is discounted),
- * `saving` (what the discount is worth) or `discount` (the rate, as text).
+ * `saving` (what the discount is worth), `discount` (the rate, as text) or
+ * `discount_lowest30` (the discount as a percent of that lowest price) or
+ * `lowest30` (the lowest price of the 30 days before the discount, only while
+ * the product is on sale and the value is known; it says what it is with a
+ * `caption` the renderer prints in the shopper's language, `card.lowestPrice30d`).
  * Null when the product has no such reading.
  */
-export type PriceReading = { kind: 'amount'; amount: number } | { kind: 'text'; text: string };
+export type PriceReading =
+  | { kind: 'amount'; amount: number; caption?: 'lowest30' }
+  | { kind: 'text'; text: string };
 
 export function priceReading(variant: string | undefined, product: CardLogicProduct): PriceReading | null {
   const price = typeof product.price === 'number' ? product.price : 0;
@@ -252,10 +265,41 @@ export function priceReading(variant: string | undefined, product: CardLogicProd
     }
     case 'saving':
       return typeof original === 'number' && original > price ? { kind: 'amount', amount: original - price } : null;
+    case 'lowest30': {
+      const lowest = product.lowestPrice30d;
+      const onSale = typeof original === 'number' && original > price && original > 0;
+      return onSale && typeof lowest === 'number' && Number.isFinite(lowest) && lowest > 0
+        ? { kind: 'amount', amount: lowest, caption: 'lowest30' }
+        : null;
+    }
+    case 'discount_lowest30': {
+      // The percent the shopper saves against the LOWEST price of the 30 days before the discount,
+      // for the markets whose law counts a reduction from it (Omnibus). Said only while the product
+      // is on sale and that value is known, and only when it is above today's price — a reduction
+      // from a price nobody paid, or one that is not above the price, is not a reduction.
+      const lowest = product.lowestPrice30d;
+      const onSale = typeof original === 'number' && original > price && original > 0;
+      if (!onSale || typeof lowest !== 'number' || !Number.isFinite(lowest) || lowest <= price) return null;
+      const percent = Math.round(((lowest - price) / lowest) * 100);
+      return percent > 0 ? { kind: 'text', text: `-${percent}%` } : null;
+    }
     case 'current':
     default:
       return { kind: 'amount', amount: price };
   }
+}
+
+/**
+ * The words in front of a `lowest30` amount: the merchant's own caption when the
+ * node carries one (`props.caption`, already in the shopper's language), else the
+ * built-in legal sentence the caller passes (`card.lowestPrice30d` in the
+ * shopper's language). ONE rule for the web card and the app's, so the two never
+ * say it differently; an empty caption is the built-in one, never "no caption"
+ * (a bare amount beside the price would read as a second price).
+ */
+export function lowestPriceCaption(props: Record<string, unknown> | undefined, builtIn: string): string {
+  const own = typeof props?.caption === 'string' ? props.caption.trim() : '';
+  return own || builtIn;
 }
 
 /** A `badge` node's words: a static label, the discount, or a product field. */

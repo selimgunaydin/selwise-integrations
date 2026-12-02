@@ -57,6 +57,19 @@ describe('productFacts', () => {
   });
 });
 
+describe('productFacts — the lowest price of the last 30 days', () => {
+  it('hands over the value the app maps onto the model, numeric strings included', () => {
+    expect(productFacts(fetchedDetail({ lowestPrice30d: '799.50' }))).toMatchObject({ lowestPrice30d: 799.5 });
+    expect(productFacts(fetchedDetail({ lowest_price_30d: 800 }))).toMatchObject({ lowestPrice30d: 800 });
+  });
+
+  it('leaves it out when the app has none: an unmeasured value is not a zero', () => {
+    for (const value of [undefined, null, '', 0, '0', -5, 'abc']) {
+      expect(productFacts(fetchedDetail({ lowestPrice30d: value }))).not.toHaveProperty('lowestPrice30d');
+    }
+  });
+});
+
 describe('productKey', () => {
   it('changes with the product and with a new fetch of the same one', () => {
     const first = fetchedDetail();

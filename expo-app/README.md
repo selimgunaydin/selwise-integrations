@@ -48,7 +48,7 @@ adlarına hedefleyin (`app://home`, `app://product`, `app://basket`,
 
 ### Bağlama noktaları
 
-Bu uygulama şu noktaları monte eder; panelde bir şeridin "Kapsayıcı" alanı
+Bu uygulama şu noktaları monte eder; panelde bir şeridin "Ekranda nerede?" alanı
 bunlardan birini seçer, kodda bir şey değişmez:
 
 | Ekran | Noktalar (yukarıdan aşağıya) |
@@ -71,6 +71,20 @@ bildirime dokunulduğu. `.env`'e `EXPO_PUBLIC_EXPO_PROJECT_ID` yazarsanız Expo'
 push servisi kullanılır; yazmazsanız cihazın kendi belirteci (Android'de FCM,
 iOS'ta APNs) kaydedilir. İzin ekranı, onay sheet'inde **Pazarlama** açıldığında
 çıkar: bildirim bir pazarlama kararıdır, onaysız belirteç gönderilmez.
+
+### Sepeti paylaş
+
+Panelde **Yeni kampanya → Sepeti paylaş** ile bir düğme kurup noktasını sepet ekranındaki
+`basket-under-items`e koyun. `App.tsx` düğmenin sepetini `<SelwiseSurfaces shareCart>` ile
+verir (uygulamanın kendi satırları, sepetinizin kabul ettiği kodla) ve bağlantının adresini
+(`EXPO_PUBLIC_STORE_URL`). Paylaşım sayfası kapatılırsa paylaşım sayılmaz.
+
+Bağlantıyı alan taraf: `src/shared-cart.ts`, uygulamaya açılan her bağlantıyı
+(`https://<mağaza>/?sw_cart=<anahtar>`; soğuk açılış dahil) `Selwise.openSharedCart`'a verir. Satırlar
+uygulamanın sepetine gerçek adetleriyle girer, tükenen satır atlanır, sonucu
+`sharedCartSummary` Türkçe cümlelerle bir uyarıda söyler. Evrensel bağlantı için `app.json`'a kendi
+alan adınızı ve ilişkili alanları eklemeniz gerekir; geliştirmede
+`npx uri-scheme open "ardisa://?sw_cart=<anahtar>" --ios` ile denenir.
 
 ### İmzalı kimlik
 

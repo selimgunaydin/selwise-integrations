@@ -10,6 +10,7 @@ import {
   RecommendationWidgetLoader,
   type RecommendationWidgetState,
 } from '../core/recommendation-widget.js';
+import type { ShopLookView } from '../vendor/shop-look-settings.js';
 
 export interface UseRecommendationWidgetOptions {
   /** Product code of the product on screen, for `similar_products` / `bought_together`. */
@@ -21,6 +22,8 @@ export interface UseRecommendationWidgetOptions {
 export interface UseRecommendationWidgetResult {
   products: SelwiseProduct[];
   productCard: Record<string, unknown> | null;
+  /** A `shop_the_look` strip's boards (a picture and its points); null on any other strip. */
+  shopLook: ShopLookView | null;
   loading: boolean;
   error: Error | null;
   /**
@@ -42,7 +45,7 @@ export interface UseRecommendationWidgetResult {
   /** Call when the widget becomes visible. Idempotent per mount. */
   trackImpression: () => void;
   /** Call on product tap. Required for click attribution. */
-  trackClick: (itemCode: string, position?: number) => void;
+  trackClick: (itemCode: string, position?: number, extra?: Record<string, string>) => void;
 }
 
 /**
@@ -75,7 +78,7 @@ export function useRecommendationWidget(
 
   const [state, setState] = useState<RecommendationWidgetState>(EMPTY_RECOMMENDATION_WIDGET_STATE);
   const [reloadToken, setReloadToken] = useState(0);
-  const { products, productCard, loading, error, followsCart, appearance, widget, experiment, drawnWidgetId } =
+  const { products, productCard, shopLook, loading, error, followsCart, appearance, widget, experiment, drawnWidgetId } =
     state;
   // Reported under the strip actually drawn (an arm's strip in a
   // `different_module` arm), so the SDK records each call against the answer
@@ -126,8 +129,8 @@ export function useRecommendationWidget(
   }, [selwise, reportedId, products]);
 
   const trackClick = useCallback(
-    (itemCode: string, position?: number) => {
-      selwise.trackRecommendationClick(reportedId, itemCode, position);
+    (itemCode: string, position?: number, extra?: Record<string, string>) => {
+      selwise.trackRecommendationClick(reportedId, itemCode, position, extra);
     },
     [selwise, reportedId]
   );
@@ -138,6 +141,7 @@ export function useRecommendationWidget(
     () => ({
       products,
       productCard,
+      shopLook,
       loading,
       error,
       followsCart,
@@ -147,6 +151,6 @@ export function useRecommendationWidget(
       trackImpression,
       trackClick,
     }),
-    [products, productCard, loading, error, followsCart, widget, experiment, reload, trackImpression, trackClick]
+    [products, productCard, shopLook, loading, error, followsCart, widget, experiment, reload, trackImpression, trackClick]
   );
 }

@@ -173,3 +173,67 @@ export function variantModalPriceFor(
   }
   return product;
 }
+
+// ───────────────────────── several products, one question ─────────────────────────
+
+/**
+ * One product of a window that asks the size of SEVERAL products at once
+ * (Shop the Look's "add all", a shared basket's lines): the product and the
+ * options it can be bought in. `key` is whatever the caller names the line by
+ * (the item code); it never reaches a basket.
+ */
+export interface VariantLine {
+  key: string;
+  variants: CardVariant[] | undefined;
+  /** The catalogue's own stock answer; `false` with no buyable option is sold out (`isSoldOut`). */
+  inStock?: boolean | null;
+}
+
+/** A line the shopper must still look at: it has options. A product with none is added as it is. */
+export function lineNeedsChoice(line: VariantLine): boolean {
+  return usableVariants(line.variants).length > 0;
+}
+
+/** Whether nothing of a line can be bought. Same rule as one card's button (`isSoldOut`). */
+export function lineIsSoldOut(line: VariantLine): boolean {
+  return isSoldOut({ inStock: line.inStock }, line.variants);
+}
+
+/**
+ * The options already decided when the window opens: a line with exactly one
+ * buyable option (or no axis to choose by) is preselected, a line with several
+ * waits for the shopper — the same `resolveInitialVariant` one card uses, so a
+ * size is never guessed for the shopper in a window either.
+ */
+export function initialLineSelections(lines: readonly VariantLine[]): Record<string, string> {
+  const chosen: Record<string, string> = {};
+  for (const line of lines) {
+    if (!lineNeedsChoice(line) || lineIsSoldOut(line)) continue;
+    const initial = resolveInitialVariant(usableVariants(line.variants));
+    if (initial) chosen[line.key] = initial.variantCode;
+  }
+  return chosen;
+}
+
+/** The lines still waiting for a choice (sold-out lines never wait: nothing can be chosen). */
+export function pendingLineKeys(lines: readonly VariantLine[], selections: Readonly<Record<string, string | null>>): string[] {
+  return lines
+    .filter((line) => lineNeedsChoice(line) && !lineIsSoldOut(line) && !selections[line.key])
+    .map((line) => line.key);
+}
+
+/** What the window confirms: every line with a chosen, buyable option, in the lines' order. */
+export function confirmedLineChoices(
+  lines: readonly VariantLine[],
+  selections: Readonly<Record<string, string | null>>,
+): Array<{ key: string; variantCode: string }> {
+  const out: Array<{ key: string; variantCode: string }> = [];
+  for (const line of lines) {
+    const code = selections[line.key];
+    if (!code || lineIsSoldOut(line)) continue;
+    const option = usableVariants(line.variants).find((variant) => variant.variantCode === code);
+    if (!option || option.inStock === false) continue;
+    out.push({ key: line.key, variantCode: code });
+  }
+  return out;
+}

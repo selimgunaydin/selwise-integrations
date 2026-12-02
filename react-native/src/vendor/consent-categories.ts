@@ -103,6 +103,16 @@ export const CONSENT_EVENT_CATEGORIES = {
     'user_logout',
     'user_update',
     'custom_event',
+    // The size advisor: a shopper used a tool on the
+    // product page: opened the window, was advised, put the advised size in the basket or pressed it on the
+    // page — measurement of what they did, like
+    // `search`. NOT a surface's outcome in the attribution sense (no ledger row, no revenue credit),
+    // which is why these are not in `marketing`; the profile key they sit beside is held to the
+    // same category. Named here so the decision is on the list rather than the default's.
+    'size_advice_opened',
+    'size_advice_shown',
+    'size_advice_added',
+    'size_advice_selected',
   ],
 
   marketing: [
@@ -125,6 +135,24 @@ export const CONSENT_EVENT_CATEGORIES = {
     // or a refusal would withhold one and record the other.
     'tab_return',
     'goal_reached',
+    // A coupon the surface handed over and the order that used it: what a
+    // surface did to the visitor, like an impression.
+    'coupon_claimed',
+    'coupon_redeemed',
+    // A shared basket (`./shared-cart`): the sender made a link, the link was
+    // opened, the recipient's lines went into their basket — a surface's own
+    // outcomes, which an order never credits to anyone.
+    'cart_shared',
+    'shared_cart_opened',
+    'shared_cart_added',
+    // A game's own outcome: the shopper played (a spin is not a click).
+    'game_played',
+    // The product finder's own funnel: it started, was answered, reached results or found
+    // nothing. What a surface did to the visitor and how they answered it, like an impression.
+    'finder_started',
+    'finder_answered',
+    'finder_results',
+    'finder_no_match',
     // `/public/experiments/track` event types: an arm shown, a goal reached.
     'exposure',
     'conversion',
@@ -192,6 +220,14 @@ export const CONSENT_CHANNEL_CATEGORIES = {
    * withdrawal revokes the one already registered.
    */
   pushDevice: 'marketing',
+  /**
+   * Playing a game (`POST …/games/:campaignId/play`): the prize's code is claimed in the
+   * same request. (A campaign's coupon claim has no category since 2026-11-25: it names nobody and
+   * is answered for everybody.) Analytics binds the result to the visitor; without it nothing
+   * identifies them, and the game plays only when the campaign says so
+   * (`allowWithoutConsent`, off by default).
+   */
+  gamePlay: 'analytics',
 } as const satisfies Record<string, ConsentCategoryKey>;
 
 export type ConsentChannel = keyof typeof CONSENT_CHANNEL_CATEGORIES;

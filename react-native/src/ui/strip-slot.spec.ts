@@ -110,6 +110,13 @@ describe('strips that share a point', () => {
     expect(calls.some((url) => url.includes('/recommendations/manual/products'))).toBe(false);
   });
 
+  it('reads the point’s name case-insensitively, as the dashboard stores it', async () => {
+    listed = [strip('manual')];
+    productsOf = { manual: [prod('A')] };
+    const { renderer } = await home(undefined, 'HOME-Top');
+    expect(drawn(renderer)).toEqual(['Şerit manual']);
+  });
+
   it('reads the priority from the strip’s conflict rule when it carries none of its own', async () => {
     listed = [
       strip('a', { priority: undefined, triggerConfig: { conflictResolution: { priority: 9 } } }),

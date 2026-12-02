@@ -255,7 +255,8 @@ export function buttonStyle(
   return {
     container: defined<ViewStyle>({
       backgroundColor: typeof surface['backgroundColor'] === 'string' ? surface['backgroundColor'] : null,
-      borderRadius: px(s['buttonBorderRadius'], 6),
+      // `buttonRadius` (a game's "button corner") is translated by the table; the older `buttonBorderRadius` still reads.
+      borderRadius: typeof surface['borderRadius'] === 'number' ? surface['borderRadius'] : px(s['buttonBorderRadius'], 6),
       alignSelf: full ? 'stretch' : null,
     }),
     label: defined<TextStyle>({

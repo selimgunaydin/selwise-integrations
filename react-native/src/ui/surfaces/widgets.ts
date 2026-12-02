@@ -245,7 +245,7 @@ export function CountBadge(
 
 /**
  * The countdown, as the web draws it: the four units, each with its label, in a
- * box of its own colour, between the merchant's title and sub-text, with the
+ * box of its own colour, after the merchant's title and sentence, with the
  * button and the close. `units` is computed by the caller and re-rendered by it
  * every second; null (a deadline that has passed) draws nothing — an expired
  * countdown is not a surface.
@@ -266,12 +266,15 @@ export function CountdownTimer(
     fontSize: typeof timer['fontSize'] === 'number' ? timer['fontSize'] : 20,
     fontWeight: (typeof timer['fontWeight'] === 'string' ? timer['fontWeight'] : '700') as '700',
   };
-  const cells: Array<[keyof CountdownUnits, string]> = [
-    ['days', labels.days],
-    ['hours', labels.hours],
-    ['minutes', labels.minutes],
-    ['seconds', labels.seconds],
-  ];
+  const cells = (
+    [
+      ['days', labels.days],
+      ['hours', labels.hours],
+      ['minutes', labels.minutes],
+      ['seconds', labels.seconds],
+    ] as const
+  ).filter(([unit]) => units.drawn.includes(unit));
+  const sentence = content['text'] ?? content['subtext'];
 
   return h(
     View,
@@ -282,6 +285,10 @@ export function CountdownTimer(
           { testID: pickId('title', 'title'), style: textStyle(styles, { sizeKey: 'titleFontSize', weightKey: 'titleFontWeight', defaultSize: 16 }) },
           String(content['title'])
         )
+      : null,
+    // The sentence comes BEFORE the digits: "Kargo kesimine kalan süre:" is about what follows it.
+    sentence
+      ? h(Text, { testID: pickId('text', 'subtext'), style: textStyle(styles, { defaultSize: 14 }) }, String(sentence))
       : null,
     h(
       View,
@@ -301,9 +308,6 @@ export function CountdownTimer(
         )
       )
     ),
-    content['subtext']
-      ? h(Text, { testID: pickId('text', 'subtext'), style: textStyle(styles, { defaultSize: 14 }) }, String(content['subtext']))
-      : null,
     h(SurfaceButton, { styles: styles, label: content['buttonText'], onPress: onPress }),
     h(CloseButton, { styles: styles, onPress: onDismiss })
   );

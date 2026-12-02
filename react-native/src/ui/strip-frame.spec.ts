@@ -79,6 +79,8 @@ describe('the strip frame', () => {
       'containerStyles.backgroundColor': { value: '#f0f0f0', expect: (f) => f.container['backgroundColor'] },
       'containerStyles.padding': { value: '8px 12px', expect: (f) => f.container['paddingHorizontal'] },
       'containerStyles.borderRadius': { value: 6, expect: (f) => f.container['borderRadius'] },
+      'containerStyles.borderWidth': { value: 2, expect: (f) => f.container['borderWidth'] },
+      'containerStyles.borderColor': { value: '#ff0000', expect: (f) => f.container['borderColor'] },
       'containerStyles.maxWidth': { value: '320px', expect: (f) => f.container['maxWidth'] },
       'containerStyles.margin': { value: '4px 8px', expect: (f) => f.container['marginHorizontal'] },
     };
@@ -88,6 +90,8 @@ describe('the strip frame', () => {
       SAMPLES[`${section}.fontWeight`] = { value: 'semibold', expect: (f) => (section === 'titleStyles' ? f.title : f.subtitle)?.style.fontWeight };
       SAMPLES[`${section}.color`] = { value: '#123456', expect: (f) => (section === 'titleStyles' ? f.title : f.subtitle)?.style.color };
       SAMPLES[`${section}.textAlign`] = { value: 'center', expect: (f) => (section === 'titleStyles' ? f.title : f.subtitle)?.style.textAlign };
+      SAMPLES[`${section}.textTransform`] = { value: 'uppercase', expect: (f) => (section === 'titleStyles' ? f.title : f.subtitle)?.style.textTransform };
+      SAMPLES[`${section}.letterSpacing`] = { value: 2, expect: (f) => (section === 'titleStyles' ? f.title : f.subtitle)?.style.letterSpacing };
       SAMPLES[`${section}.marginBottom`] = { value: 40, expect: (f) => (section === 'titleStyles' ? f.title : f.subtitle)?.style.marginBottom };
     }
 
