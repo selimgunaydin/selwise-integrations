@@ -181,7 +181,8 @@ describe('SelwiseSizeAdvisor', () => {
       metadata: { size: 'M', inStock: false, addedSize: 'L', productItemCode: 'TEE', category: 'Giyim > Erkek' },
     });
     const wire = JSON.stringify(calls.filter((call) => call.url.includes('/events/batch')).map((call) => call.body));
-    expect(wire).not.toMatch(/174|"weightKg"|"heightCm"/);
+    // The height as a number of its own: a bare "174" is also, by chance, a run of hex digits inside a random request id.
+    expect(wire).not.toMatch(/\b174\b|"weightKg"|"heightCm"/);
   });
 
   it('asks for the missing measurement instead of guessing, and offers no add without a basket', async () => {
