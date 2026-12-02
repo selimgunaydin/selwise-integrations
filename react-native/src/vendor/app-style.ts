@@ -659,6 +659,8 @@ const CAMPAIGN: Record<string, AppStyleSpec> = {
   fontSize: spec('text', 'fontSize', 'fontSize'),
   fontWeight: spec('text', 'fontWeight', 'fontWeight'),
   contentAlignment: spec('text', 'contentAlignment', 'align', { to: 'textAlign' }),
+  // The announcement bar's own alignment key (the other types say `contentAlignment`): the same text-align.
+  textAlign: spec('text', 'textAlign', 'align'),
   titleFontSize: spec('title', 'titleFontSize', 'fontSize', { to: 'fontSize' }),
   titleFontWeight: spec('title', 'titleFontWeight', 'fontWeight', { to: 'fontWeight' }),
   textFontSize: spec('body', 'textFontSize', 'fontSize', { to: 'fontSize' }),
@@ -918,7 +920,6 @@ export const APP_HIDDEN_STYLE_KEYS: Readonly<Record<StyleSurface, Readonly<Recor
     channelLayout: 'An app hands the link to the system share sheet (and the host\'s own channels); it draws no row of channel buttons.',
     channelLook: 'An app hands the link to the system share sheet (and the host\'s own channels); it draws no row of channel buttons.',
     scrollMode: 'A bar that sticks or scrolls away is a page\'s scroll; an app screen has no document to scroll past a header.',
-    textAlign: 'The app\'s announcement bar centres its line; the alignment is a web bar\'s setting.',
     linkArea: 'The app\'s bar is tapped as a whole or by its button as the screen decides; a web link\'s click area is not drawn.',
   },
   strip: {

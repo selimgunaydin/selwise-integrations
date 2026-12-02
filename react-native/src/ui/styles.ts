@@ -228,7 +228,7 @@ export function textStyle(
 ): TextStyle {
   const s = asRecord(styles);
   const opts = options || {};
-  const align = s['contentAlignment'];
+  const align = s['contentAlignment'] ?? s['textAlign'];
   const size = opts.sizeKey ? s[opts.sizeKey] : s['fontSize'];
 
   return defined<TextStyle>({

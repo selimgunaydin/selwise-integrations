@@ -1895,12 +1895,12 @@ describe('the basket, content states and the goal bar', () => {
       jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'setTimeout', 'setInterval'] });
       jest.setSystemTime(Date.UTC(2026, 10, 25, 7, 0)); // Wednesday 10:00 in Istanbul
       const [surface] = await client.getSurfaces('app://home', { locale: 'tr-TR' });
-      expect(surface?.content.text).toBe('bugün kargoda, 4 sa 0 dk kaldı · 26–30 Kasım');
+      expect(surface?.content.text).toBe('Bugün kargoda, 4 sa 0 dk kaldı · 26–30 Kasım');
 
       // After the cutoff on a Friday it says Monday.
       jest.setSystemTime(Date.UTC(2026, 10, 27, 12, 0));
       const [later] = await client.getSurfaces('app://home', { locale: 'tr-TR' });
-      expect(later?.content.text).toBe('pazartesi kargoda, 2 gün 23 sa kaldı · 1–3 Aralık');
+      expect(later?.content.text).toBe('Pazartesi kargoda, 2 gün 23 sa kaldı · 1–3 Aralık');
     });
 
     it('is not handed over at all on a channel that states no calendar', async () => {
