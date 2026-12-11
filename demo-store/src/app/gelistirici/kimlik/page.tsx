@@ -18,8 +18,8 @@ window.selwiseLayer.push({
 });
 Selwise.identify(customerId, { email, userHash, userHashTs });`;
 
-export default function IdentityPage() {
-  const user = publicUser(currentUser());
+export default async function IdentityPage() {
+  const user = publicUser(await currentUser());
   const configured = Boolean(process.env.SELWISE_IDENTITY_SECRET);
   const sig = user?.selwiseSignature ?? null;
 

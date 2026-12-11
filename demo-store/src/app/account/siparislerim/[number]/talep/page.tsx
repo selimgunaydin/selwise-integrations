@@ -7,13 +7,14 @@ import { requestKindFor } from '@/lib/account/shared';
 import { OrderRequestForm } from '@/components/account/OrderRequestForm';
 import { StatusBadge } from '@/components/account/AccountHeading';
 
-type Props = { params: { number: string } };
+type Props = { params: Promise<{ number: string }> };
 
 export const metadata: Metadata = { title: 'İptal / İade Talebi' };
 
-export default function OrderRequestPage({ params }: Props) {
+export default async function OrderRequestPage(props: Props) {
+  const params = await props.params;
   const number = decodeURIComponent(params.number);
-  const user = requireUser(`/account/siparislerim/${encodeURIComponent(number)}/talep`);
+  const user = await requireUser(`/account/siparislerim/${encodeURIComponent(number)}/talep`);
   const o = findUserOrder(user.id, number);
   if (!o) notFound();
   const kind = requestKindFor(o.status);

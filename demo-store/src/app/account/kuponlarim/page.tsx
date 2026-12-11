@@ -47,8 +47,8 @@ function CouponCard({ c, highlight = false }: { c: CouponRow; highlight?: boolea
   );
 }
 
-export default function CouponsPage() {
-  const user = requireUser('/account/kuponlarim');
+export default async function CouponsPage() {
+  const user = await requireUser('/account/kuponlarim');
   const coupons = db().prepare('SELECT code, kind, value, min_total, description FROM coupons WHERE active = 1 ORDER BY min_total, code').all() as CouponRow[];
   const firstOrder = orderCount(user.id) === 0;
   const welcome = coupons.find((c) => c.code === WELCOME);

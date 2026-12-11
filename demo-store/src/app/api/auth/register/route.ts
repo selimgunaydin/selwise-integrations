@@ -46,7 +46,7 @@ export async function POST(req: Request) {
     emailOptIn: d.emailOptIn,
     smsOptIn: d.smsOptIn,
   });
-  createSession(user.id);
-  attachCartToUser(ensureCartId(user), user);
+  await createSession(user.id);
+  attachCartToUser(await ensureCartId(user), user);
   return NextResponse.json({ user: publicUser(user) });
 }

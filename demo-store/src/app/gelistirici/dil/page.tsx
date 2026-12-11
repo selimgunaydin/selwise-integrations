@@ -26,7 +26,7 @@ GET /public/sites/SITE_KEY/ssr/recommendations/WIDGET_ID?lang=en`;
 
 export default async function LanguagePage() {
   const cfg = selwiseConfig();
-  const lang = storeLocale();
+  const lang = await storeLocale();
   const search = await searchProducts(lang === 'en' ? 'linen' : 'keten', { limit: 6, lang });
 
   return (

@@ -32,8 +32,9 @@ async function readMailSink(): Promise<PanelData['mail']> {
   }
 }
 
-export default async function DemoPanelPage({ searchParams }: { searchParams: { error?: string } }) {
-  if (!panelAllowed()) {
+export default async function DemoPanelPage(props: { searchParams: Promise<{ error?: string }> }) {
+  const searchParams = await props.searchParams;
+  if (!(await panelAllowed())) {
     return (
       <div className="container max-w-md py-24">
         <p className="eyebrow">Selwise test ortamı</p>

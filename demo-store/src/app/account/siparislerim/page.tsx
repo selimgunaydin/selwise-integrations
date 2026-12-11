@@ -8,8 +8,8 @@ import { AccountHeading, EmptyState, StatusBadge } from '@/components/account/Ac
 
 export const metadata: Metadata = { title: 'Siparişlerim' };
 
-export default function OrdersPage() {
-  const user = requireUser('/account/siparislerim');
+export default async function OrdersPage() {
+  const user = await requireUser('/account/siparislerim');
   const orders = listOrders(user.id);
 
   return (

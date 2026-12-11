@@ -7,9 +7,10 @@ import { RegisterForm } from './RegisterForm';
 
 export const metadata: Metadata = { title: 'Üye Ol' };
 
-export default function RegisterPage({ searchParams }: { searchParams: { next?: string } }) {
+export default async function RegisterPage(props: { searchParams: Promise<{ next?: string }> }) {
+  const searchParams = await props.searchParams;
   const next = searchParams.next && searchParams.next.startsWith('/') ? searchParams.next : '/account';
-  if (currentUser()) redirect(next);
+  if (await currentUser()) redirect(next);
   const cfg = selwiseConfig();
   return (
     <AuthShell title="Üye Ol" subtitle="Bir dakikada üye olun, ilk siparişinizde %10 indirim kazanın.">

@@ -6,14 +6,14 @@ export const dynamic = 'force-dynamic';
 
 const MAX_ADDRESSES = 20;
 
-export function GET() {
-  const user = currentUser();
+export async function GET() {
+  const user = await currentUser();
   if (!user) return NextResponse.json({ error: 'Giriş yapmalısınız.' }, { status: 401 });
   return NextResponse.json({ addresses: listAddresses(user.id) });
 }
 
 export async function POST(req: Request) {
-  const user = currentUser();
+  const user = await currentUser();
   if (!user) return NextResponse.json({ error: 'Giriş yapmalısınız.' }, { status: 401 });
   const parsed = AddressSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json(addressError(parsed.error.issues), { status: 400 });

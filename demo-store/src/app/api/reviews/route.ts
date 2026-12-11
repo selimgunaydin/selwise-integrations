@@ -6,7 +6,7 @@ import { db, nowIso } from '@/lib/store/db';
 const Body = z.object({ groupCode: z.string(), rating: z.number().int().min(1).max(5), title: z.string().min(1).max(80), body: z.string().min(1).max(800) });
 
 export async function POST(req: Request) {
-  const user = currentUser();
+  const user = await currentUser();
   if (!user) return NextResponse.json({ error: 'Giriş yapmalısınız.' }, { status: 401 });
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'Geçersiz istek.' }, { status: 400 });

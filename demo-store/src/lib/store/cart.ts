@@ -56,12 +56,12 @@ export interface CartView {
   total: number;
 }
 
-export function readCartId(): string | null {
-  return cookies().get(CART_COOKIE)?.value || null;
+export async function readCartId(): Promise<string | null> {
+  return (await cookies()).get(CART_COOKIE)?.value || null;
 }
 
-export function ensureCartId(user?: User | null): string {
-  let id = readCartId();
+export async function ensureCartId(user?: User | null): Promise<string> {
+  let id = await readCartId();
   const exists = id ? db().prepare('SELECT id FROM carts WHERE id = ?').get(id) : null;
   if (!id || !exists) {
     // A signed-in shopper with a basket elsewhere gets it back.
@@ -70,7 +70,7 @@ export function ensureCartId(user?: User | null): string {
       : undefined;
     id = own?.id || crypto.randomUUID();
     if (!own) db().prepare('INSERT INTO carts (id, user_id, updated_at) VALUES (?, ?, ?)').run(id, user?.id ?? null, nowIso());
-    cookies().set(CART_COOKIE, id, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 60, secure: process.env.NODE_ENV === 'production' });
+    (await cookies()).set(CART_COOKIE, id, { httpOnly: true, sameSite: 'lax', path: '/', maxAge: 60 * 60 * 24 * 60, secure: process.env.NODE_ENV === 'production' });
   }
   return id;
 }

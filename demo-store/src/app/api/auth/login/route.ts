@@ -12,8 +12,8 @@ export async function POST(req: Request) {
   if (!row || !verifyPassword(parsed.data.password, row.password_hash)) {
     return NextResponse.json({ error: 'E-posta adresi veya şifre hatalı.' }, { status: 401 });
   }
-  createSession(row.id);
+  await createSession(row.id);
   const user = getUser(row.id)!;
-  attachCartToUser(ensureCartId(user), user);
+  attachCartToUser(await ensureCartId(user), user);
   return NextResponse.json({ user: publicUser(user) });
 }

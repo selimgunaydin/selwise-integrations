@@ -3,6 +3,6 @@ import { sessionSnapshot } from '@/lib/store/session';
 
 export const dynamic = 'force-dynamic';
 
-export function GET() {
-  return NextResponse.json(sessionSnapshot());
+export async function GET() {
+  return NextResponse.json(await sessionSnapshot());
 }

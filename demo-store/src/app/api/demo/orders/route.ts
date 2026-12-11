@@ -67,7 +67,7 @@ async function notifySelwise(orderId: number, previous: OrderStatus, status: Ord
 }
 
 export async function POST(req: Request) {
-  if (!panelAllowed()) return NextResponse.json({ error: 'Yetkisiz.' }, { status: 403 });
+  if (!(await panelAllowed())) return NextResponse.json({ error: 'Yetkisiz.' }, { status: 403 });
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'Geçersiz istek.' }, { status: 400 });
   const d = parsed.data;

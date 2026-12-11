@@ -37,7 +37,7 @@ const FIELD_ERRORS: Record<string, string> = {
 };
 
 export async function PUT(req: Request) {
-  const user = currentUser();
+  const user = await currentUser();
   if (!user) return NextResponse.json({ error: 'Giriş yapmalısınız.' }, { status: 401 });
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {

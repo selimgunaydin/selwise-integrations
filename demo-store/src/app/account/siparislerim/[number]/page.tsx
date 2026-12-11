@@ -9,9 +9,10 @@ import { formatDate, formatPrice } from '@/lib/format';
 import { StatusBadge } from '@/components/account/AccountHeading';
 import { CopyButton } from '@/components/account/CopyButton';
 
-type Props = { params: { number: string } };
+type Props = { params: Promise<{ number: string }> };
 
-export function generateMetadata({ params }: Props): Metadata {
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const params = await props.params;
   return { title: `Sipariş #${decodeURIComponent(params.number).toUpperCase()}` };
 }
 
@@ -105,9 +106,10 @@ function AddressBlock({ title, a }: { title: string; a: OrderView['shippingAddre
 const REQUEST_LABEL: Record<string, string> = { cancel: 'İptal talebi', return: 'İade talebi' };
 const REQUEST_STATUS: Record<string, string> = { approved: 'Onaylandı', pending: 'İnceleniyor', rejected: 'Reddedildi', completed: 'Tamamlandı' };
 
-export default function OrderDetailPage({ params }: Props) {
+export default async function OrderDetailPage(props: Props) {
+  const params = await props.params;
   const number = decodeURIComponent(params.number);
-  const user = requireUser(`/account/siparislerim/${encodeURIComponent(number)}`);
+  const user = await requireUser(`/account/siparislerim/${encodeURIComponent(number)}`);
   const o = findUserOrder(user.id, number);
   if (!o) notFound();
 

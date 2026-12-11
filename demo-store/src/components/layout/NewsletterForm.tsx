@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { subscribeNewsletter } from '@/lib/selwise/client';
 
 export function NewsletterForm({ siteKey, apiUrl, source = 'footer' }: { siteKey: string; apiUrl: string; source?: string }) {
@@ -50,7 +51,7 @@ export function NewsletterForm({ siteKey, apiUrl, source = 'footer' }: { siteKey
       <label className="flex items-start gap-2 text-2xs leading-relaxed text-ink-muted">
         <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} className="mt-0.5 accent-ink" />
         <span>
-          Kampanya ve duyurulardan haberdar olmak için ticari elektronik ileti almayı kabul ediyorum. <a href="/sozlesmeler/kvkk-aydinlatma-metni" className="link">Aydınlatma metni</a>
+          Kampanya ve duyurulardan haberdar olmak için ticari elektronik ileti almayı kabul ediyorum. <Link href="/sozlesmeler/kvkk-aydinlatma-metni" className="link">Aydınlatma metni</Link>
         </span>
       </label>
       {state === 'error' && <p className="text-xs text-sale">Abonelik şu anda kaydedilemedi, lütfen tekrar deneyin.</p>}

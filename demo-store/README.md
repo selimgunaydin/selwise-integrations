@@ -1,7 +1,7 @@
 # Ardisa — Selwise entegrasyonunun eksiksiz örneği
 
 Ardisa, Selwise'ı **özel altyapıyla** (`custom`) kuran kurgusal bir giyim, ev
-ve bakım mağazasıdır. Next.js 14 (App Router) ile yazılmıştır; üyeler, sepet
+ve bakım mağazasıdır. Next.js 15 (App Router) ile yazılmıştır; üyeler, sepet
 ve siparişler kendi SQLite dosyasındadır. Selwise mağazayı yalnızca gerçek bir
 mağazanın konuştuğu yollardan duyar: kurulum kodu, veri katmanı, JavaScript
 API'si, ürün feed'i ve sunucudan sunucuya çağrılar.

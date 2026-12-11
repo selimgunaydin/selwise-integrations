@@ -12,7 +12,7 @@ const Body = z.object({
 export async function POST(req: Request) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'Geçersiz istek.' }, { status: 400 });
-  const id = readCartId();
+  const id = await readCartId();
   if (!id) return NextResponse.json({ error: 'Sepet bulunamadı.' }, { status: 404 });
   const q = quote(id, parsed.data.shippingMethod, parsed.data.paymentMethod, parsed.data.installments);
   const options = Object.keys(INSTALLMENT_RATES).map((n) => {

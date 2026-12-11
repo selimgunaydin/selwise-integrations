@@ -5,10 +5,11 @@ import { AddressSchema, addressError, deleteAddress, listAddresses, setDefaultAd
 
 export const dynamic = 'force-dynamic';
 
-type Ctx = { params: { id: string } };
+type Ctx = { params: Promise<{ id: string }> };
 
-function auth(params: Ctx['params']) {
-  const user = currentUser();
+async function auth(ctx: Ctx) {
+  const params = await ctx.params;
+  const user = await currentUser();
   if (!user) return { error: NextResponse.json({ error: 'Giriş yapmalısınız.' }, { status: 401 }) };
   const id = Number(params.id);
   if (!Number.isInteger(id) || id <= 0) return { error: NextResponse.json({ error: 'Geçersiz adres.' }, { status: 400 }) };
@@ -17,8 +18,8 @@ function auth(params: Ctx['params']) {
 
 const notFound = () => NextResponse.json({ error: 'Adres bulunamadı.' }, { status: 404 });
 
-export async function PUT(req: Request, { params }: Ctx) {
-  const a = auth(params);
+export async function PUT(req: Request, props: Ctx) {
+  const a = await auth(props);
   if (a.error) return a.error;
   const parsed = AddressSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json(addressError(parsed.error.issues), { status: 400 });
@@ -27,8 +28,8 @@ export async function PUT(req: Request, { params }: Ctx) {
   return NextResponse.json({ address, addresses: listAddresses(a.user.id) });
 }
 
-export function DELETE(_req: Request, { params }: Ctx) {
-  const a = auth(params);
+export async function DELETE(_req: Request, props: Ctx) {
+  const a = await auth(props);
   if (a.error) return a.error;
   if (!deleteAddress(a.user.id, a.id)) return notFound();
   return NextResponse.json({ ok: true, addresses: listAddresses(a.user.id) });
@@ -36,8 +37,8 @@ export function DELETE(_req: Request, { params }: Ctx) {
 
 const PatchBody = z.object({ default: z.literal(true) });
 
-export async function PATCH(req: Request, { params }: Ctx) {
-  const a = auth(params);
+export async function PATCH(req: Request, props: Ctx) {
+  const a = await auth(props);
   if (a.error) return a.error;
   const parsed = PatchBody.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'Geçersiz istek.' }, { status: 400 });

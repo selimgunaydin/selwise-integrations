@@ -16,8 +16,8 @@ import { isStoreLocale, LOCALE_COOKIE, type StoreLocale } from './locales';
  */
 export { isStoreLocale, LOCALE_COOKIE, STORE_LOCALES, type StoreLocale } from './locales';
 
-export function storeLocale(): StoreLocale {
-  const value = cookies().get(LOCALE_COOKIE)?.value;
+export async function storeLocale(): Promise<StoreLocale> {
+  const value = (await cookies()).get(LOCALE_COOKIE)?.value;
   return isStoreLocale(value) ? value : 'tr';
 }
 

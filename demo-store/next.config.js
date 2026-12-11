@@ -5,10 +5,8 @@ const nextConfig = {
   // through into the real package store.
   reactStrictMode: true,
   poweredByHeader: false,
-  experimental: {
-    // better-sqlite3 is a native addon; it must be required at runtime, never bundled.
-    serverComponentsExternalPackages: ['better-sqlite3', '@resvg/resvg-js'],
-  },
+  // better-sqlite3 is a native addon; it must be required at runtime, never bundled.
+  serverExternalPackages: ['better-sqlite3', '@resvg/resvg-js'],
   async headers() {
     return [
       {

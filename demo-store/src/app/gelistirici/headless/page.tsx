@@ -22,9 +22,10 @@ const SKIPPED: Record<string, string> = {
 // in-stock product of the catalogue will do for the demonstration.
 const ANCHOR = PRODUCTS.find((p) => p.sizes.some((s) => s.stock > 0))?.code;
 
-export default async function HeadlessPage({ searchParams }: { searchParams: { q?: string } }) {
+export default async function HeadlessPage(props: { searchParams: Promise<{ q?: string }> }) {
+  const searchParams = await props.searchParams;
   const cfg = selwiseConfig();
-  const lang = storeLocale();
+  const lang = await storeLocale();
   const query = (searchParams.q || 'keten').slice(0, 80);
 
   const [strips, search] = await Promise.all([recommendationStrips(`${cfg.publicUrl}/`, lang), searchProducts(query, { limit: 12, lang })]);

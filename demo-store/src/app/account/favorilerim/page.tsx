@@ -8,8 +8,8 @@ import { FavoritesGrid, type FavoriteItem } from '@/components/account/Favorites
 
 export const metadata: Metadata = { title: 'Favorilerim' };
 
-export default function FavoritesPage() {
-  const user = requireUser('/account/favorilerim');
+export default async function FavoritesPage() {
+  const user = await requireUser('/account/favorilerim');
   const rows = db().prepare('SELECT code FROM favorites WHERE user_id = ? ORDER BY created_at DESC').all(user.id) as Array<{ code: string }>;
   const items: FavoriteItem[] = [];
   for (const r of rows) {

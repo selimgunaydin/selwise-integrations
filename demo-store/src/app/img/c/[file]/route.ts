@@ -11,7 +11,8 @@ const BG: Record<string, string> = {
   spor: '#DDE3E6',
 };
 
-export function GET(_req: Request, { params }: { params: { file: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ file: string }> }) {
+  const params = await props.params;
   const slug = params.file.replace(/\.svg$/, '');
   let items = PRODUCTS.filter((p) => p.subcategorySlug === slug || p.categorySlug === slug);
   if (isCollection(slug)) {

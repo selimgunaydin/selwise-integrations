@@ -7,7 +7,7 @@ import { getByCode } from '@/lib/catalog';
 const Body = z.object({ code: z.string(), action: z.enum(['add', 'remove']) });
 
 export async function POST(req: Request) {
-  const user = currentUser();
+  const user = await currentUser();
   if (!user) return NextResponse.json({ error: 'Giriş yapmalısınız.' }, { status: 401 });
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success || !getByCode(parsed.data.code)) return NextResponse.json({ error: 'Geçersiz istek.' }, { status: 400 });

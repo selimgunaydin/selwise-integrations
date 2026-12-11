@@ -13,7 +13,7 @@ const Body = z.object({
 });
 
 export async function POST(req: Request) {
-  if (!panelAllowed()) return NextResponse.json({ error: 'Yetkisiz.' }, { status: 403 });
+  if (!(await panelAllowed())) return NextResponse.json({ error: 'Yetkisiz.' }, { status: 403 });
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'Kod büyük harf/rakam olmalı (3-32 karakter).' }, { status: 400 });
   const c = parsed.data;

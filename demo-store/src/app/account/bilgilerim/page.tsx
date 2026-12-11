@@ -5,8 +5,8 @@ import { ProfileForm } from '@/components/account/ProfileForm';
 
 export const metadata: Metadata = { title: 'Kullanıcı Bilgilerim' };
 
-export default function ProfilePage() {
-  const user = requireUser('/account/bilgilerim');
+export default async function ProfilePage() {
+  const user = await requireUser('/account/bilgilerim');
   return (
     <div>
       <AccountHeading eyebrow="Hesabım" title="Kullanıcı Bilgilerim" description="Doğum gününüzü eklerseniz size özel bir sürprizimiz olabilir." />

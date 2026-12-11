@@ -8,8 +8,8 @@ export const PANEL_COOKIE = 'ardisa_panel';
  * /demo-panel and remembered in a cookie (set by /api/demo/unlock). Unset =
  * open, which is what local development wants.
  */
-export function panelAllowed() {
+export async function panelAllowed() {
   const key = process.env.DEMO_PANEL_KEY;
   if (!key) return true;
-  return cookies().get(PANEL_COOKIE)?.value === key;
+  return (await cookies()).get(PANEL_COOKIE)?.value === key;
 }

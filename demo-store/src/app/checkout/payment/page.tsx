@@ -6,8 +6,8 @@ import { PaymentStep } from './PaymentStep';
 
 export const metadata: Metadata = { title: 'Ödeme' };
 
-export default function PaymentPage() {
-  const cart = loadCart(readCartId());
+export default async function PaymentPage() {
+  const cart = loadCart(await readCartId());
   if (cart.lines.length === 0) redirect('/cart');
-  return <PaymentStep user={publicUser(currentUser())} />;
+  return <PaymentStep user={publicUser(await currentUser())} />;
 }

@@ -10,8 +10,8 @@ import { getOrderById, type OrderView } from '../store/orders';
 import { TR_CITIES, normalizePhone } from './shared';
 
 /** Every account page calls this with its own path, so login sends the shopper back to it. */
-export function requireUser(path: string): User {
-  const user = currentUser();
+export async function requireUser(path: string): Promise<User> {
+  const user = await currentUser();
   if (!user) redirect(`/login?next=${encodeURIComponent(path)}`);
   return user;
 }

@@ -5,9 +5,10 @@ import { parseParams, searchScore } from '@/lib/catalog/listing';
 import { Listing } from '@/components/listing/Listing';
 import { Slot, SLOTS } from '@/components/selwise/Slot';
 
-type Props = { searchParams: Record<string, string | string[] | undefined> };
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
-export function generateMetadata({ searchParams }: Props): Metadata {
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const searchParams = await props.searchParams;
   const q = typeof searchParams.q === 'string' ? searchParams.q : '';
   return { title: q ? `"${q}" için sonuçlar` : 'Arama' };
 }
@@ -19,7 +20,8 @@ const POPULAR = ['keten elbise', 'triko', 'sneaker', 'mom jean', 'ruj', 'mum', '
  * switched on, lives in the header overlay and its "view all" lands here; this
  * page records no search events of its own, so a search is never counted twice.
  */
-export default function SearchPage({ searchParams }: Props) {
+export default async function SearchPage(props: Props) {
+  const searchParams = await props.searchParams;
   const f = parseParams(searchParams);
   const q = (f.q || '').trim();
   const all = liveProducts();

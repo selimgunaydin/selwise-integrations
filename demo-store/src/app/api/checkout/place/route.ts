@@ -48,9 +48,9 @@ export async function POST(req: Request) {
   if (d.paymentMethod === 'card' && d.threeDsCode !== DEMO_OTP) {
     return NextResponse.json({ error: 'Doğrulama kodu hatalı. Ödeme tamamlanamadı.' }, { status: 402 });
   }
-  const cartId = readCartId();
+  const cartId = await readCartId();
   if (!cartId) return NextResponse.json({ error: 'Sepetiniz boş.' }, { status: 400 });
-  const user = currentUser();
+  const user = await currentUser();
   const store = d.delivery === 'store' ? PICKUP_STORES.find((s) => s.id === d.storeId) : undefined;
   try {
     const order = placeOrder({

@@ -6,9 +6,10 @@ import { LoginForm } from './LoginForm';
 
 export const metadata: Metadata = { title: 'Giriş Yap' };
 
-export default function LoginPage({ searchParams }: { searchParams: { next?: string; reason?: string } }) {
+export default async function LoginPage(props: { searchParams: Promise<{ next?: string; reason?: string }> }) {
+  const searchParams = await props.searchParams;
   const next = searchParams.next && searchParams.next.startsWith('/') ? searchParams.next : '/account';
-  if (currentUser()) redirect(next);
+  if (await currentUser()) redirect(next);
   return (
     <AuthShell
       title="Giriş Yap"

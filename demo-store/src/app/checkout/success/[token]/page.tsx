@@ -10,10 +10,11 @@ import { Slot, SLOTS } from '@/components/selwise/Slot';
 
 export const metadata: Metadata = { title: 'Siparişiniz Alındı' };
 
-export default function SuccessPage({ params }: { params: { token: string } }) {
+export default async function SuccessPage(props: { params: Promise<{ token: string }> }) {
+  const params = await props.params;
   const order = getOrderByToken(params.token);
   if (!order) notFound();
-  const user = currentUser();
+  const user = await currentUser();
   const isOwnerGuest = !user;
   return (
     <div className="mx-auto mt-10 max-w-3xl" id="order-success" data-order-number={order.number}>

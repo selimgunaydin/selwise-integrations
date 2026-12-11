@@ -5,8 +5,8 @@ import { PasswordForm } from '@/components/account/PasswordForm';
 
 export const metadata: Metadata = { title: 'Şifre Değiştir' };
 
-export default function PasswordPage() {
-  requireUser('/account/sifre');
+export default async function PasswordPage() {
+  await requireUser('/account/sifre');
   return (
     <div>
       <AccountHeading

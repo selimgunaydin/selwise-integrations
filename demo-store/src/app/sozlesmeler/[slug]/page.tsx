@@ -5,9 +5,10 @@ import { LEGAL_PAGES, isLegalSlug } from '@/lib/legal';
 import { LEGAL_DOCS, type LegalBlock } from '@/lib/content/legal-content';
 import { formatDate } from '@/lib/format';
 
-type Props = { params: { slug: string } };
+type Props = { params: Promise<{ slug: string }> };
 
-export function generateMetadata({ params }: Props): Metadata {
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const params = await props.params;
   if (!isLegalSlug(params.slug)) return {};
   const doc = LEGAL_DOCS[params.slug];
   return { title: doc.title, description: doc.summary };
@@ -24,7 +25,8 @@ function Block({ block }: { block: LegalBlock }) {
   );
 }
 
-export default function LegalPage({ params }: Props) {
+export default async function LegalPage(props: Props) {
+  const params = await props.params;
   if (!isLegalSlug(params.slug)) notFound();
   const slug = params.slug;
   const doc = LEGAL_DOCS[slug];

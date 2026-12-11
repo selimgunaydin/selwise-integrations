@@ -2,7 +2,8 @@ import { NextResponse } from 'next/server';
 import { resolveProduct, resolveSizeRef } from '@/lib/catalog';
 import { applyOverride } from '@/lib/store/products';
 
-export function GET(_req: Request, { params }: { params: { ref: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ ref: string }> }) {
+  const params = await props.params;
   const ref = decodeURIComponent(params.ref);
   const base = resolveProduct(ref);
   if (!base) return NextResponse.json({ error: 'not found' }, { status: 404 });

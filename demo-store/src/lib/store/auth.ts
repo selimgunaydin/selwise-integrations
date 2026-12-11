@@ -37,22 +37,23 @@ export function verifyPassword(password: string, stored: string) {
 
 /** The id Selwise sees: stable, short, never the e-mail (SITE_USER_ID_MAX_LENGTH is 64). */
 
-export function createSession(userId: number) {
+export async function createSession(userId: number) {
   const token = crypto.randomBytes(24).toString('hex');
   const expires = new Date(Date.now() + SESSION_DAYS * 864e5);
   db().prepare('INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)').run(token, userId, nowIso(), expires.toISOString());
-  cookies().set(SESSION_COOKIE, token, { httpOnly: true, sameSite: 'lax', path: '/', expires, secure: process.env.NODE_ENV === 'production' });
+  (await cookies()).set(SESSION_COOKIE, token, { httpOnly: true, sameSite: 'lax', path: '/', expires, secure: process.env.NODE_ENV === 'production' });
   return token;
 }
 
-export function destroySession() {
-  const token = cookies().get(SESSION_COOKIE)?.value;
+export async function destroySession() {
+  const jar = await cookies();
+  const token = jar.get(SESSION_COOKIE)?.value;
   if (token) db().prepare('DELETE FROM sessions WHERE token = ?').run(token);
-  cookies().delete(SESSION_COOKIE);
+  jar.delete(SESSION_COOKIE);
 }
 
-export function currentUser(): User | null {
-  const token = cookies().get(SESSION_COOKIE)?.value;
+export async function currentUser(): Promise<User | null> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
   const row = db()
     .prepare(

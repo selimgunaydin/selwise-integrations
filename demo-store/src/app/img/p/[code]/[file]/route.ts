@@ -6,7 +6,8 @@ import { svgToPng } from '@/lib/art/png';
  * Product pictures, drawn on request. `/img/p/<code>/<1|2|3>.svg`.
  * Deterministic, so they are cached hard by the browser and the CDN.
  */
-export function GET(_req: Request, { params }: { params: { code: string; file: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ code: string; file: string }> }) {
+  const params = await props.params;
   const p = getByCode(params.code);
   const m = /^([123])\.(svg|png)$/.exec(params.file);
   if (!p || !m) return new Response('Not found', { status: 404 });

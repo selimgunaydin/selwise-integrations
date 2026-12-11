@@ -4,8 +4,8 @@ import { AddressBook } from '@/components/account/AddressBook';
 
 export const metadata: Metadata = { title: 'Adreslerim' };
 
-export default function AddressesPage() {
-  const user = requireUser('/account/adreslerim');
+export default async function AddressesPage() {
+  const user = await requireUser('/account/adreslerim');
   return (
     <AddressBook
       initial={listAddresses(user.id)}

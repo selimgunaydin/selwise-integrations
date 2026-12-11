@@ -24,15 +24,16 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, them
 // Every page reads the shopper's cookies (basket, session), so nothing is prerendered.
 export const dynamic = 'force-dynamic';
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
-  const snap = sessionSnapshot();
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const snap = await sessionSnapshot();
   const consentUi = consentUiMode();
   return (
-    <html lang={storeLocale()} data-consent-ui={consentUi} suppressHydrationWarning>
+    <html lang={await storeLocale()} data-consent-ui={consentUi} suppressHydrationWarning>
       <head>
         <SelwiseHead />
       </head>
-      <body className="min-h-screen font-sans">
+      {/* The storefront script adds spacing to <body> before hydration. */}
+      <body className="min-h-screen font-sans" suppressHydrationWarning>
         <StoreProvider initialUser={snap.user} initialCart={snap.cart} initialFavorites={snap.favorites}>
           <StoreChrome
             top={

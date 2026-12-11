@@ -8,7 +8,7 @@ import { Listing } from '@/components/listing/Listing';
 import { CategoryViewTracker } from '@/components/listing/CategoryViewTracker';
 import { Slot, SLOTS } from '@/components/selwise/Slot';
 
-type Props = { params: { slug: string }; searchParams: Record<string, string | string[] | undefined> };
+type Props = { params: Promise<{ slug: string }>; searchParams: Promise<Record<string, string | string[] | undefined>> };
 
 function resolve(slug: string) {
   if (isCollection(slug)) return { kind: 'collection' as const, ...COLLECTIONS[slug] };
@@ -17,13 +17,16 @@ function resolve(slug: string) {
   return { kind: 'category' as const, found };
 }
 
-export function generateMetadata({ params }: Props): Metadata {
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const params = await props.params;
   const r = resolve(params.slug);
   if (!r) return {};
   return { title: r.kind === 'collection' ? r.name : r.found.sub?.name ? `${r.found.sub.name} — ${r.found.category.name}` : r.found.category.name };
 }
 
-export default function CategoryPage({ params, searchParams }: Props) {
+export default async function CategoryPage(props: Props) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const r = resolve(params.slug);
   if (!r) notFound();
   const all = liveProducts();

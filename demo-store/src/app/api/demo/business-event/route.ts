@@ -18,7 +18,7 @@ const Body = z.object({
  * changed"… Scenarios can start from it (`on_business_event`).
  */
 export async function POST(req: Request) {
-  if (!panelAllowed()) return NextResponse.json({ error: 'Yetkisiz.' }, { status: 403 });
+  if (!(await panelAllowed())) return NextResponse.json({ error: 'Yetkisiz.' }, { status: 403 });
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'Geçersiz istek.' }, { status: 400 });
   if (!selwiseConfig().siteKey || !process.env.SELWISE_SERVER_API_KEY) {

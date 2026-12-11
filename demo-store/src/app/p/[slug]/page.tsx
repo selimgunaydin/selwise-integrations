@@ -17,9 +17,10 @@ import { formatPrice } from '@/lib/format';
 import { generatedReviews, ratingHistogram } from '@/lib/catalog/reviews';
 import { db } from '@/lib/store/db';
 
-type Props = { params: { slug: string } };
+type Props = { params: Promise<{ slug: string }> };
 
-export function generateMetadata({ params }: Props): Metadata {
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const params = await props.params;
   const p = getBySlug(params.slug);
   if (!p) return {};
   return {
@@ -29,7 +30,8 @@ export function generateMetadata({ params }: Props): Metadata {
   };
 }
 
-export default async function ProductPage({ params }: Props) {
+export default async function ProductPage(props: Props) {
+  const params = await props.params;
   const base = getBySlug(params.slug);
   if (!base) notFound();
   const p = applyOverride(base);

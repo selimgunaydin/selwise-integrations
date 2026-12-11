@@ -7,8 +7,8 @@ import { AccountNav } from '@/components/account/AccountNav';
  * does not know the URL, and each page redirects to /login with its own path
  * as `next` (`requireUser`), so a deep link survives the login.
  */
-export default function AccountLayout({ children }: { children: ReactNode }) {
-  const user = currentUser();
+export default async function AccountLayout({ children }: { children: ReactNode }) {
+  const user = await currentUser();
   if (!user) return <>{children}</>;
   return (
     <div className="container py-8 md:py-12" id="account">

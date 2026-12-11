@@ -15,7 +15,7 @@ export async function POST(req: Request) {
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'Geçersiz istek.' }, { status: 400 });
   const body = parsed.data;
-  const id = ensureCartId(currentUser());
+  const id = await ensureCartId(await currentUser());
   try {
     let added: { code: string; size: string } | null = null;
     switch (body.action) {

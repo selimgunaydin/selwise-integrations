@@ -6,8 +6,8 @@ import { PreferencesPanel } from '@/components/account/PreferencesPanel';
 
 export const metadata: Metadata = { title: 'İletişim Tercihleri' };
 
-export default function PreferencesPage() {
-  const user = requireUser('/account/iletisim-tercihleri');
+export default async function PreferencesPage() {
+  const user = await requireUser('/account/iletisim-tercihleri');
   // Only the two public values reach the client — never the SSR key.
   const { siteKey, apiUrl } = selwiseConfig();
   return (

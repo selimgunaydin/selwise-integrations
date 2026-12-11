@@ -8,8 +8,8 @@ export const metadata: Metadata = {
   description: 'Sipariş numaranız ve e-posta adresinizle siparişinizin durumunu öğrenin.',
 };
 
-export default function OrderTrackingPage() {
-  const user = currentUser();
+export default async function OrderTrackingPage() {
+  const user = await currentUser();
   return (
     <div className="container py-10 md:py-16" id="order-tracking">
       <div className="mx-auto max-w-2xl">

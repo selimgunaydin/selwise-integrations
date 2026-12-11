@@ -13,7 +13,7 @@ const Body = z.object({
 });
 
 export async function PUT(req: Request) {
-  const user = currentUser();
+  const user = await currentUser();
   if (!user) return NextResponse.json({ error: 'Giriş yapmalısınız.' }, { status: 401 });
   const parsed = Body.safeParse(await req.json().catch(() => null));
   if (!parsed.success) return NextResponse.json({ error: 'Lütfen tüm alanları doldurun.' }, { status: 400 });
@@ -27,7 +27,7 @@ export async function PUT(req: Request) {
   }
   db().prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(next), user.id);
   // Other devices are signed out; this one keeps its session.
-  const token = cookies().get(SESSION_COOKIE)?.value || '';
+  const token = (await cookies()).get(SESSION_COOKIE)?.value || '';
   db().prepare('DELETE FROM sessions WHERE user_id = ? AND token != ?').run(user.id, token);
   return NextResponse.json({ ok: true });
 }

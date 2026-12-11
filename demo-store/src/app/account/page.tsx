@@ -11,8 +11,8 @@ import { AccountHeading, StatusBadge } from '@/components/account/AccountHeading
 
 export const metadata: Metadata = { title: 'Hesabım' };
 
-export default function AccountPage() {
-  const user = requireUser('/account');
+export default async function AccountPage() {
+  const user = await requireUser('/account');
   const orders = listOrders(user.id);
   const recent = orders.slice(0, 3);
   const favoriteCount = (db().prepare('SELECT COUNT(*) AS n FROM favorites WHERE user_id = ?').get(user.id) as { n: number }).n;
