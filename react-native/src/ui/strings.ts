@@ -21,6 +21,7 @@ const TR: Table = {
   'newsletter.whatsappConsent':
     'Kampanya ve ürün bilgilerinin WhatsApp üzerinden ticari elektronik ileti olarak gönderilmesine açık rızam var. İstediğim zaman "DUR" yazarak çıkabilirim.',
   'newsletter.phoneLabel': 'Telefon numaranız',
+  'newsletter.emailPlaceholder': 'E-posta adresiniz',
   'newsletter.phonePlaceholder': '0555 000 11 22',
   'newsletter.phoneNationalPlaceholder': 'Telefon numarası',
   'newsletter.countryLabel': 'Ülke kodu',
@@ -38,6 +39,7 @@ const EN: Table = {
   'newsletter.whatsappConsent':
     'I explicitly agree to receive commercial messages about offers and product updates on WhatsApp. I can opt out at any time by replying "STOP".',
   'newsletter.phoneLabel': 'Your phone number',
+  'newsletter.emailPlaceholder': 'Your email address',
   'newsletter.phonePlaceholder': '0555 000 11 22',
   'newsletter.phoneNationalPlaceholder': 'Phone number',
   'newsletter.countryLabel': 'Country code',
@@ -54,6 +56,7 @@ export type StringKey =
   | 'newsletter.smsConsent'
   | 'newsletter.whatsappConsent'
   | 'newsletter.phoneLabel'
+  | 'newsletter.emailPlaceholder'
   | 'newsletter.phonePlaceholder'
   | 'newsletter.phoneNationalPlaceholder'
   | 'newsletter.countryLabel'
