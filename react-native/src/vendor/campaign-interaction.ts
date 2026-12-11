@@ -28,6 +28,13 @@
  *   digests what the visitor SEES (content, styles, custom code, the phone's
  *   layer). Changing the words or the design brings the bar back to those who
  *   closed the old one; changing its targeting, its dates or its cap does not.
+ * - A FORM THAT WENT THROUGH (a newsletter signup) is the strongest answer and
+ *   is remembered the same way, as an `answered` record, held for
+ *   `AFTER_CLOSE_DAYS_MAX` whatever `afterClose` says: the visitor gave what
+ *   the surface asked for, and drawing the signup again on the next page — the
+ *   UA demo, 2026-12-12, a subscriber met the form on every page after —
+ *   asks a question they have already answered. Persistent when the channel
+ *   allows it, else for the session, like a `days` close.
  * - The record carries a version digest and a time, never an identity.
  */
 
@@ -124,33 +131,46 @@ export function interactionVersionOf(source: InteractionVersionSource): string {
   );
 }
 
-/** `<version>.<time in ms>` — one string, no identity. */
-export function encodeDismissal(version: string, at: number): string {
-  return `${version}.${Math.max(0, Math.floor(at))}`;
+/** What the visitor did: closed the surface, or completed its form. */
+export type DismissalKind = 'closed' | 'answered';
+
+export interface DismissalRecord {
+  version: string;
+  at: number;
+  kind: DismissalKind;
 }
 
-export function decodeDismissal(raw: string | null | undefined): { version: string; at: number } | null {
+/** `<version>.<time in ms>`, `.a` appended for an answered form — one string, no identity. */
+export function encodeDismissal(version: string, at: number, kind: DismissalKind = 'closed'): string {
+  return `${version}.${Math.max(0, Math.floor(at))}${kind === 'answered' ? '.a' : ''}`;
+}
+
+export function decodeDismissal(raw: string | null | undefined): DismissalRecord | null {
   if (typeof raw !== 'string') return null;
-  const match = /^([0-9a-f]{8})\.(\d{1,15})$/.exec(raw);
+  const match = /^([0-9a-f]{8})\.(\d{1,15})(\.a)?$/.exec(raw);
   const version = match?.[1];
   const at = match?.[2];
-  return version !== undefined && at !== undefined ? { version, at: Number(at) } : null;
+  return version !== undefined && at !== undefined
+    ? { version, at: Number(at), kind: match?.[3] ? 'answered' : 'closed' }
+    : null;
 }
 
 /**
- * Does a remembered close still hold the campaign back?
+ * Does a remembered close (or answered form) still hold the campaign back?
  *
- * `session` is held by the store the record sits in (sessionStorage ends with
- * the tab), so any record of this version holds. `days` holds for that long
- * from the close.
+ * An answered form holds for `AFTER_CLOSE_DAYS_MAX` from the answer, whatever
+ * `afterClose` says. For a close, `session` is held by the store the record
+ * sits in (sessionStorage ends with the tab), so any record of this version
+ * holds; `days` holds for that long from the close.
  */
 export function dismissalHolds(
-  record: { version: string; at: number } | null,
+  record: { version: string; at: number; kind?: DismissalKind } | null,
   version: string,
   afterClose: AfterClose,
   now: number,
 ): boolean {
   if (!record || record.version !== version) return false;
+  if (record.kind === 'answered') return now - record.at < AFTER_CLOSE_DAYS_MAX * 86_400_000;
   if (afterClose === 'session') return true;
   return now - record.at < afterClose.days * 86_400_000;
 }
