@@ -248,7 +248,19 @@ export interface SearchResults {
   /** Mark the matched part of a title. */
   highlight: boolean;
   excludeOutOfStock: boolean;
-  categories: { display: SearchCategoryDisplay; maxVisible: number; naming: SearchCategoryNaming };
+  categories: {
+    display: SearchCategoryDisplay;
+    maxVisible: number;
+    naming: SearchCategoryNaming;
+    /**
+     * Category paths the shopper is never offered, each with everything under
+     * it: a store's internal trees ("instore", a marketplace's mirror) list the
+     * same products a second time under names a shopper cannot read. Matched
+     * as a tree node from the root (`subtree`, the category-list rule); the
+     * products stay findable under their other paths.
+     */
+    exclude: string[];
+  };
   /**
    * The storefront's own results page. `url` takes `{query}`, or the term is
    * added as `param`. Empty url: no "view all", and Enter submits the
@@ -467,6 +479,9 @@ export const SEARCH_SETTINGS_BOUNDS = {
   surfaceBlur: { min: 0, max: 16 },
 } as const;
 
+/** How many category paths `results.categories.exclude` may name. */
+export const SEARCH_CATEGORY_EXCLUDE_MAX_ITEMS = 20;
+
 export const SEARCH_SETTINGS_TEXT_LIMITS = {
   selector: 255,
   hotkey: 20,
@@ -476,6 +491,7 @@ export const SEARCH_SETTINGS_TEXT_LIMITS = {
   font: 120,
   imageUrl: 1000,
   term: 100,
+  categoryPath: 200,
   customCss: 20000,
   cartScript: 20000,
 } as const;
@@ -504,7 +520,7 @@ export function defaultSearchSettings(): SearchSettings {
       fields: { image: true, price: true, oldPrice: true, discount: true, stock: false, category: false, description: false },
       highlight: true,
       excludeOutOfStock: false,
-      categories: { display: 'chips', maxVisible: 8, naming: 'last_part' },
+      categories: { display: 'chips', maxVisible: 8, naming: 'last_part', exclude: [] },
       viewAll: { enabled: false, url: '', param: 'q', newTab: false },
     },
     suggestions: {
@@ -753,6 +769,7 @@ export function normalizeSearchSettings(raw: unknown): SearchSettings {
       display: pick(cat.display, SEARCH_CATEGORY_DISPLAYS, d.results.categories.display),
       maxVisible: int(cat.maxVisible, B.categoryMaxVisible, d.results.categories.maxVisible),
       naming: pick(cat.naming, SEARCH_CATEGORY_NAMINGS, d.results.categories.naming),
+      exclude: strList(cat.exclude, SEARCH_CATEGORY_EXCLUDE_MAX_ITEMS, L.categoryPath),
     },
     viewAll: {
       enabled: bool(va.enabled, d.results.viewAll.enabled),
@@ -943,7 +960,7 @@ const SHAPE: Record<string, readonly string[]> = {
   behavior: ['minChars', 'debounceMs', 'maxResults', 'keepOpen'],
   results: ['layout', 'fields', 'highlight', 'excludeOutOfStock', 'categories', 'viewAll'],
   'results.fields': ['image', 'price', 'oldPrice', 'discount', 'stock', 'category', 'description'],
-  'results.categories': ['display', 'maxVisible', 'naming'],
+  'results.categories': ['display', 'maxVisible', 'naming', 'exclude'],
   'results.viewAll': ['enabled', 'url', 'param', 'newTab'],
   suggestions: ['layout', 'order', 'recent', 'popularSearches', 'popularCategories', 'popularProducts'],
   'suggestions.recent': ['enabled', 'max', 'display'],
@@ -1134,6 +1151,11 @@ export function validateSearchSettings(
   checkOne(cat.display, 'results.categories.display', SEARCH_CATEGORY_DISPLAYS);
   checkInt(cat.maxVisible, 'results.categories.maxVisible', B.categoryMaxVisible);
   checkOne(cat.naming, 'results.categories.naming', SEARCH_CATEGORY_NAMINGS);
+  if (cat.exclude !== undefined) {
+    if (!Array.isArray(cat.exclude)) at('results.categories.exclude', 'type');
+    else if (cat.exclude.length > SEARCH_CATEGORY_EXCLUDE_MAX_ITEMS)
+      at('results.categories.exclude', 'max_items', SEARCH_CATEGORY_EXCLUDE_MAX_ITEMS);
+  }
   const va = rec(res.viewAll);
   checkBool(va.enabled, 'results.viewAll.enabled');
   checkStr(va.url, 'results.viewAll.url', L.url);
