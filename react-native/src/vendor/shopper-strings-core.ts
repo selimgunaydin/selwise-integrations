@@ -111,6 +111,7 @@ export const EN = {
   'newsletter.phoneNotUsed': 'We did not use your phone number: tick the SMS or WhatsApp box to hear from us there.',
   // One sentence per reason a typed number is refused (`PhoneProblem`), each with the example of the country the form is pointed at.
   'newsletter.phoneLabel': 'Your phone number',
+  'newsletter.emailPlaceholder': 'Your email address',
   'newsletter.phoneNationalPlaceholder': 'Phone number',
   'newsletter.countryLabel': 'Country code',
   'newsletter.successWhatsapp': 'You are subscribed. You will receive our offers on WhatsApp too.',

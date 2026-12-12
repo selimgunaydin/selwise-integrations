@@ -161,6 +161,8 @@ export interface FinderLook extends FinderLookBase {
 
 /** The phrases a merchant may reword: what the shopper presses and reads, not the questions (those are theirs already). */
 export const FINDER_TEXT_KEYS = [
+  // The question over the opening buttons ("What are you looking for?"), reworded like the buttons under it.
+  'openingPrompt',
   'start',
   'continue',
   'skip',

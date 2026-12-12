@@ -116,7 +116,10 @@ type Words = {
   sizeGroupHeight: string;
   sizeGroupDimensions: string;
   sizeGroupBed: string;
+  sizeGroupCup: string;
   sizeGroupOther: string;
+  // The opening screen's question, above the start buttons.
+  openingPrompt: string;
 };
 
 const EN: Words = {
@@ -193,7 +196,9 @@ const EN: Words = {
   sizeGroupHeight: 'Height',
   sizeGroupDimensions: 'Dimensions',
   sizeGroupBed: 'Bed sizes',
+  sizeGroupCup: 'Bra sizes',
   sizeGroupOther: 'Other',
+  openingPrompt: 'What are you looking for?',
 };
 
 const TR: Words = TR_WORDS;
@@ -227,6 +232,26 @@ export function finderString(
   const words = DICTIONARIES[tag] ?? DICTIONARIES[tag.split('-')[0] ?? ''] ?? EN;
   const text = words[key] ?? EN[key];
   return params ? text.replace(/\{(\w+)\}/g, (m, name: string) => (params[name] === undefined ? m : String(params[name]))) : text;
+}
+
+// One heading per kind of size in a size grid, by the group's name (`SIZE_GROUPS` in widget-contract's
+// `guided-selling/size-systems.ts`; `size-systems.spec.ts` holds the two lists together). The web finder and the
+// app's draw the same heading from here.
+const SIZE_GROUP_WORDS: Readonly<Record<string, FinderWord>> = {
+  letter: 'sizeGroupLetter',
+  cup: 'sizeGroupCup',
+  number: 'sizeGroupNumber',
+  shoe: 'sizeGroupShoe',
+  age: 'sizeGroupAge',
+  height: 'sizeGroupHeight',
+  dimensions: 'sizeGroupDimensions',
+  bed: 'sizeGroupBed',
+  other: 'sizeGroupOther',
+};
+
+/** The heading over a size group (`FinderSizeGroup`); a group this table does not know is "Other". */
+export function sizeGroupWord(group: string): FinderWord {
+  return Object.prototype.hasOwnProperty.call(SIZE_GROUP_WORDS, group) ? SIZE_GROUP_WORDS[group]! : 'sizeGroupOther';
 }
 
 /** Every key, for the specs that hold the dictionaries (and the flow's phrases) together. */

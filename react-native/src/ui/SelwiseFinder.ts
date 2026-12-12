@@ -26,7 +26,7 @@ import {
   type FinderFlowWord,
 } from '../vendor/finder-flow.js';
 import type { FinderQuestionView, FinderResultCard, FinderStepRequest, FinderStepResponse } from '../vendor/finder-session.js';
-import { finderString, type FinderWord } from '../vendor/finder-strings.js';
+import { finderString, sizeGroupWord, type FinderWord } from '../vendor/finder-strings.js';
 import { FINDER_OPTION_IMAGE_PX, finderOptionImageSizeOf, type FinderLookBase } from '../vendor/finder-look.js';
 import type { EntityType, SelwiseProduct } from '../types.js';
 import { SelwiseImage, SelwiseText as Text, useSafeAreaInsets, useNavigate } from './host-hooks.js';
@@ -138,17 +138,6 @@ function useAccent() {
     [brand, brandText, text, surface, size, radius, cards, imageSize]
   );
 }
-
-const SIZE_GROUP_WORDS: Record<string, FinderWord> = {
-  letter: 'sizeGroupLetter',
-  number: 'sizeGroupNumber',
-  shoe: 'sizeGroupShoe',
-  age: 'sizeGroupAge',
-  height: 'sizeGroupHeight',
-  dimensions: 'sizeGroupDimensions',
-  bed: 'sizeGroupBed',
-  other: 'sizeGroupOther',
-};
 
 const LAUNCHER_GLYPHS: Record<string, string> = { sparkle: '✦', search: '⌕', hanger: '⌃', gift: '❖', chat: '✉', tag: '◈' };
 
@@ -390,10 +379,14 @@ function Status(props: { state: FinderRunState; t: (key: FinderWord, params?: Re
 function Chips(props: { response: FinderStepResponse; send: (request: FinderStepRequest) => void; t: (key: FinderWord, params?: Record<string, string | number>) => string; say: (key: FinderFlowWord, params: Record<string, string | number>) => string }): ReactElement | null {
   const { response, send, t, say } = props;
   const accent = useAccent();
-  if (response.selections.length === 0) return null;
+  if (!response.start && response.selections.length === 0) return null;
   return h(
     View,
     { style: sheet.chips, accessibilityLabel: t('chips') },
+    // Where the shopper started ("Kadın"): context, not a choice to take off — "Back" leaves it (the web's `drawChips`).
+    response.start
+      ? h(View, { key: 'start', style: [sheet.chip, accent.outline, accent.primary] }, h(Text, { style: [sheet.chipText, accent.primaryText] }, wireText(response.start.label)))
+      : null,
     ...response.selections.map((selection) => {
       const text = selection.budget ? budgetLabel(selection.budget, say, (amount) => money(amount, response.currency)) : selection.values.join(', ') || wireText(selection.label);
       return h(
@@ -420,7 +413,9 @@ function Screen(props: {
     return h(
       View,
       null,
-      welcome ? h(Text, { style: [sheet.note, accent.body], accessibilityRole: 'header' }, welcome) : null,
+      welcome ? h(Text, { style: [sheet.note, accent.body] }, welcome) : null,
+      // The opening asks like every other screen (the web's `drawOpening`): a question over its buttons.
+      h(Text, { style: [sheet.question, accent.ink, accent.body], accessibilityRole: 'header' }, t('openingPrompt')),
       ...(response.opening ?? []).map((opening) =>
         h(Pressable, { key: opening.id, onPress: () => send(openRequest(opening.id)), accessibilityRole: 'button', style: [sheet.option, accent.option, accent.cards] }, h(Text, { style: [sheet.optionText, accent.ink, accent.body] }, wireText(opening.label)))
       )
@@ -543,7 +538,7 @@ function QuestionView(props: {
             h(
               View,
               { key: group },
-              h(Text, { style: [sheet.label, accent.ink], accessibilityRole: 'header' }, t(SIZE_GROUP_WORDS[group] ?? 'sizeGroupOther')),
+              h(Text, { style: [sheet.label, accent.ink], accessibilityRole: 'header' }, t(sizeGroupWord(group))),
               h(View, { style: gridStyle }, ...question.options.filter((option) => (option.group ?? 'other') === group).map(optionView))
             )
           )

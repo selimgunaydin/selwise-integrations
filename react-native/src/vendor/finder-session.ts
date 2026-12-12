@@ -39,9 +39,11 @@
 
 type LocalizedText = string | { $i18n: Record<string, string> };
 import type { FinderQuestionType } from './finder-question-types.js';
+import type { SizeGroup } from './size-systems.js';
 
 /** The kinds of size a grid is split into (`size-systems`): the wire names them, the client words them. */
-export type FinderSizeGroup = 'letter' | 'number' | 'shoe' | 'age' | 'height' | 'dimensions' | 'bed' | 'other';
+/** The size systems' own list (`SIZE_GROUPS`): a group added there is a group here. */
+export type FinderSizeGroup = SizeGroup;
 
 export const FINDER_STEP_ACTIONS = [
   /** Begin a session. With one opening button, it is opened at once. */
@@ -259,6 +261,12 @@ export interface FinderStepResponse {
   opening?: FinderOpeningView[];
   /** `question`: what to ask now. */
   question?: FinderQuestionView;
+  /**
+   * The opening the shopper took ("Kadın", "Koşu"), drawn before the chips as where they started: the branch decides
+   * every question after it, and a shopper three answers in could no longer see it. Absent on the opening screen and
+   * when the finder has a single opening (there was no choice to remind of). Not removable: "Back" leaves it.
+   */
+  start?: FinderOpeningView;
   /** What the shopper chose so far. */
   selections: FinderSelectionView[];
   progress: { answered: number; limit: number };

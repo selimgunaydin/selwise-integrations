@@ -89,5 +89,7 @@ export const TR_WORDS: Record<FinderWord, string> = {
   sizeGroupHeight: 'Boy',
   sizeGroupDimensions: 'Ölçü',
   sizeGroupBed: 'Yatak boyutları',
+  sizeGroupCup: 'Sütyen bedenleri',
   sizeGroupOther: 'Diğer',
+  openingPrompt: 'Ne arıyorsun?',
 };

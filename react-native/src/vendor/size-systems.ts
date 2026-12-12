@@ -41,6 +41,7 @@
 
 export const SIZE_SYSTEMS = [
   'letter',
+  'letter_cup',
   'numeric',
   'shoe_eu',
   'shoe_uk',
@@ -63,6 +64,8 @@ export type SizeSystem = (typeof SIZE_SYSTEMS)[number];
  */
 const FAMILY_ORDER: Readonly<Record<SizeSystem, number>> = {
   letter: 0,
+  // A sports bra's "M A-C" sits right after its "M": the rank places the cup between two letters.
+  letter_cup: 0,
   age: 1,
   height_cm: 2,
   numeric: 3,
@@ -153,6 +156,29 @@ function letterIndex(token: string): number {
 function letterSize(index: number): NormalizedSize {
   const key = LETTER_ORDER[index] ?? '';
   return { system: 'letter', key, label: key, value: null, rank: index * 10 };
+}
+
+/**
+ * A letter with a cup range — a sports bra's "M A-C", "XS D-DD", "L (C/D)": Under Armour sells its bras this way.
+ * Read as free text it sorted after every letter ("XXL, L A-C, M A-C, S A-C…") and split no group. The key is
+ * `<letter> <cup>-<cup>`; the rank puts it right after its own letter (`M` 30, `M A-C` 31.0, `M D-DD` 31.3).
+ */
+const CUP = /^([A-Z0-9]{1,5})\s*\(?\s*([A-H]{1,2})(?:\s*[-/]\s*([A-H]{1,2}))?\s*\)?$/;
+
+function cupOrdinal(cup: string): number {
+  return (cup.charCodeAt(0) - 65) + (cup.length - 1) * 0.5;
+}
+
+function letterCupSize(text: string): NormalizedSize | null {
+  const match = CUP.exec(text);
+  if (!match || !/\s|\(/.test(text)) return null;
+  const index = letterIndex(match[1] ?? '');
+  if (index === -1) return null;
+  const from = match[2] ?? '';
+  const to = match[3];
+  if (to !== undefined && cupOrdinal(to) <= cupOrdinal(from)) return null;
+  const key = `${LETTER_ORDER[index]} ${to === undefined ? from : `${from}-${to}`}`;
+  return { system: 'letter_cup', key, label: key, value: null, rank: index * 10 + 1 + cupOrdinal(from) / 10 };
 }
 
 // --- helpers ----------------------------------------------------------------
@@ -381,6 +407,8 @@ export function normalizeSize(raw: unknown, options: NormalizeSizeOptions = {}):
         return { system: 'letter', key, label: key, value: null, rank: ((a + b) / 2) * 10 };
       }
     }
+    const cup = letterCupSize(text);
+    if (cup) return cup;
   }
 
   // Numbers. A fraction or a decimal can only be a shoe size; a bare integer is
@@ -481,11 +509,12 @@ export function formatSizeLabel(size: NormalizedSize, lang = 'en'): string {
  * shopper nothing about which row is theirs — the finder draws one labelled group per kind.
  * A one-size or free-text value is `other`.
  */
-export const SIZE_GROUPS = ['letter', 'number', 'shoe', 'age', 'height', 'dimensions', 'bed', 'other'] as const;
+export const SIZE_GROUPS = ['letter', 'cup', 'number', 'shoe', 'age', 'height', 'dimensions', 'bed', 'other'] as const;
 export type SizeGroup = (typeof SIZE_GROUPS)[number];
 
 const GROUP_OF_SYSTEM: Readonly<Record<SizeSystem, SizeGroup>> = {
   letter: 'letter',
+  letter_cup: 'cup',
   numeric: 'number',
   shoe_eu: 'shoe',
   shoe_uk: 'shoe',
@@ -503,16 +532,31 @@ export function sizeGroupOf(size: Pick<NormalizedSize, 'system'>): SizeGroup {
 }
 
 /**
- * The kinds a list of size texts spans, in grid order. One entry is a clean grid; more is a mixed one
- * (`mixed_size_systems` in the health report). `other` alone never counts as a second kind: a one-size
- * row beside letters is ordinary.
+ * The kind of each size in ONE grid, read together. A bare whole number is a garment's number on its own, but a
+ * grid that also holds EU shoe half sizes ("35.5 … 47.5") is a shoe grid: its "36 … 47" are the same shoes. Read one
+ * by one they split into "Shoe sizes" and "Numeric sizes" (Under Armour's women's running shoes, 2026-12-12). A whole
+ * number joins the shoes only inside the shoe sizes' own span (one size either side), so a waist "30" beside
+ * "40.5 … 45" stays a number. A caller that knows the column (`options.system`) needs none of this.
+ */
+export function sizeGroupsByValue(values: readonly string[], options: NormalizeSizeOptions = {}): SizeGroup[] {
+  const sizes = values.map((value) => normalizeSize(value, options));
+  const shoe = sizes.filter((size): size is NormalizedSize => size?.system === 'shoe_eu' && size.value !== null).map((size) => size.value as number);
+  const low = shoe.length > 0 ? Math.min(...shoe) - 1 : Number.POSITIVE_INFINITY;
+  const high = shoe.length > 0 ? Math.max(...shoe) + 1 : Number.NEGATIVE_INFINITY;
+  return sizes.map((size) => {
+    if (!size) return 'other';
+    if (size.system === 'numeric' && size.value !== null && size.value >= low && size.value <= high) return 'shoe';
+    return sizeGroupOf(size);
+  });
+}
+
+/**
+ * The kinds a list of size texts spans, in grid order (read as one grid, `sizeGroupsByValue`). One entry is a clean
+ * grid; more is a mixed one (`mixed_size_systems` in the health report). `other` alone never counts as a second kind:
+ * a one-size row beside letters is ordinary.
  */
 export function sizeGroupsOf(values: readonly string[], options: NormalizeSizeOptions = {}): SizeGroup[] {
-  const seen = new Set<SizeGroup>();
-  for (const value of values) {
-    const size = normalizeSize(value, options);
-    if (size) seen.add(sizeGroupOf(size));
-  }
+  const seen = new Set<SizeGroup>(sizeGroupsByValue(values, options));
   return SIZE_GROUPS.filter((group) => seen.has(group));
 }
 

@@ -6353,6 +6353,11 @@
             },
             "description": "`opening` phase: `{ id, label }` buttons; `label` is the shopper's language."
           },
+          "start": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "After the opening: the button the shopper took, `{ id, label }`, drawn before the chips as where they started. Absent when the finder has a single opening."
+          },
           "question": {
             "type": "object",
             "additionalProperties": true,

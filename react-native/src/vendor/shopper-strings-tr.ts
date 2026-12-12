@@ -89,6 +89,7 @@ export const TR_WORDS: ShopperDictionary = {
   'newsletter.phoneNotMobile': 'Bu bir sabit hat numarasına benziyor. Şu biçimde bir cep telefonu yazın: {example}.',
   'newsletter.phoneNotUsed': 'Telefon numaranızı kullanmadık: SMS ya da WhatsApp ile haber almak için ilgili kutuyu işaretleyin.',
   'newsletter.phoneLabel': 'Telefon numaranız',
+  'newsletter.emailPlaceholder': 'E-posta adresiniz',
   'newsletter.phoneNationalPlaceholder': 'Telefon numarası',
   'newsletter.countryLabel': 'Ülke kodu',
   'newsletter.successWhatsapp': 'Aboneliğiniz tamamlandı. Kampanyalarımızı WhatsApp üzerinden de alacaksınız.',

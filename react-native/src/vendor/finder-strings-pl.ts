@@ -54,5 +54,7 @@ export const PL_PATCH: Partial<Record<FinderWord, string>> = {
   sizeGroupLetter: 'Rozmiary odzieży',
   sizeGroupShoe: 'Rozmiary butów',
   sizeGroupAge: 'Wiek',
+  sizeGroupCup: 'Rozmiary biustonoszy',
   sizeGroupOther: 'Inne',
+  openingPrompt: 'Czego szukasz?',
 };
