@@ -212,6 +212,18 @@ describe('SelwiseFinder', () => {
     expect(texts(renderer)).toContain('Picked for you');
   });
 
+  it('"Back" to a size answered at once draws the answer the server recalls as picked', async () => {
+    const recalled: FinderStepResponse = { ...SIZE, step: 4, question: { ...SIZE.question!, options: [{ value: 'eu_42', label: '42', count: 30, selected: true }] } };
+    script = [OPENING, SIZE, COLOR, recalled];
+    const renderer = await mount(await startClient(), {}, h(SelwiseFinder));
+    await pressByText(renderer, 'Start');
+    await pressByText(renderer, 'Men');
+    await pressByText(renderer, '42');
+    await pressByText(renderer, 'Back');
+    expect(steps()[3]).toEqual({ action: 'back', sessionId: 'sess-1' });
+    expect((pressable(renderer, '42').props as { accessibilityState: { selected: boolean } }).accessibilityState.selected).toBe(true);
+  });
+
   it('draws the merchant\'s own picture on an option that has one, and leaves the others as they were', async () => {
     const pictured: FinderStepResponse = {
       ...COLOR,

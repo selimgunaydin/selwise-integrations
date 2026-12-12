@@ -445,8 +445,10 @@ function QuestionView(props: {
 }): ReactElement {
   const { response, question, send, t, say } = props;
   const accent = useAccent();
-  const [draft, setDraft] = useState<{ id: string; values: string[] }>({ id: question.id, values: selectedValuesOf(question) });
-  const values = draft.id === question.id ? draft.values : selectedValuesOf(question);
+  // The choice being built belongs to THIS screen (the server's answer object), not to the question's id: kept by id,
+  // a size answered on tap left its empty draft behind, and "Back" to it drew the recalled answer unpicked.
+  const [draft, setDraft] = useState<{ of: FinderQuestionView; values: string[] }>({ of: question, values: selectedValuesOf(question) });
+  const values = draft.of === question ? draft.values : selectedValuesOf(question);
   const [ceiling, setCeiling] = useState('');
   const [invalid, setInvalid] = useState(false);
   const tapAnswers = answersOnTap(question);
@@ -505,7 +507,7 @@ function QuestionView(props: {
             key: option.value,
             onPress: () => {
               if (tapAnswers) send(answerRequest(question, [option.value]));
-              else setDraft({ id: question.id, values: toggleChoice(question, values, option.value) });
+              else setDraft({ of: question, values: toggleChoice(question, values, option.value) });
             },
             accessibilityRole: question.multiple ? 'checkbox' : 'button',
             accessibilityState: { selected },
