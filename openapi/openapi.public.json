@@ -7053,6 +7053,10 @@
             "type": "string",
             "format": "uuid",
             "description": "The campaign whose content says `{coupon.code}`."
+          },
+          "testMode": {
+            "type": "boolean",
+            "description": "A browser in TEST MODE (`selwise_test_mode`, which the sales demo panel turns on). The answer is then the one a test-mode campaign gives: the fixed `TEST-CODE`, no code taken from the pool and nothing written. Opting into it only loses the shopper the real code, so the flag is honoured as sent."
           }
         },
         "required": [
@@ -7089,6 +7093,10 @@
           "sourcePath": {
             "type": "string",
             "description": "The page the form was on, kept as the permission's evidence."
+          },
+          "testMode": {
+            "type": "boolean",
+            "description": "A browser in TEST MODE (`selwise_test_mode`, which the sales demo panel turns on). The answer is then the one a test-mode campaign gives: the fixed `TEST-CODE`, no code taken from the pool and nothing written. Opting into it only loses the shopper the real code, so the flag is honoured as sent. The address of an e-mail gate is not kept either."
           }
         }
       },
